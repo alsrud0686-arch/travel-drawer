@@ -26,4 +26,4 @@ js/app.js       모든 동작
 빌드 과정 없이 그대로 GitHub Pages에 올리면 돼요.
 
 ## 사용한 것
-지도 Leaflet · 지도 타일 © OpenStreetMap, © CARTO · 장소 검색 Nominatim · 길찾기 OSRM (routing.openstreetmap.de) · 끌어놓기 SortableJS · 글꼴 Silkscreen, Pretendard
+지도 Leaflet · 지도 타일 © OpenStreetMap contributors · 장소 검색 Nominatim · 길찾기 OSRM (routing.openstreetmap.de) · 끌어놓기 SortableJS · 글꼴 Silkscreen, Pretendard

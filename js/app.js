@@ -94,7 +94,7 @@ function go(v) { if (location.hash === '#' + v) route(); else location.hash = v;
 addEventListener('hashchange', route);
 
 /* ── maps ── */
-const TILE = { light: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png' };
+const TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const MAPS = {}, JETS = {};
 function mkMap(el, key, c, z) {
   if (MAPS[key]) { cancelAnimationFrame(JETS[key]); try { MAPS[key].stop(); MAPS[key].remove(); } catch (e) { } delete MAPS[key]; }
@@ -102,7 +102,7 @@ function mkMap(el, key, c, z) {
   const m = L.map(el, { zoomControl: false, zoomSnap: .25, minZoom: 2, maxZoom: 19, worldCopyJump: true }).setView(c || [30, 127], z || (c ? 10 : 3), { animate: false });
   L.control.zoom({ position: 'bottomright' }).addTo(m);
   m.attributionControl.setPrefix(false);
-  L.tileLayer(DARK.matches ? TILE.dark : TILE.light, { subdomains: 'abcd', maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>' }).addTo(m);
+  L.tileLayer(TILE, { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' }).addTo(m);
   MAPS[key] = m; return m;
 }
 const alive = m => Object.values(MAPS).includes(m) && m._container && m._container.isConnected;

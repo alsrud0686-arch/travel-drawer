@@ -225,7 +225,8 @@ textarea{min-height:120px;resize:vertical;line-height:1.6}
 
 /* leaflet */
 .leaflet-container{background:var(--sea);font:inherit}
-.leaflet-tile-pane{filter:saturate(.85)}
+.leaflet-tile-pane{filter:saturate(.55) brightness(1.04) contrast(.95)}
+@media(prefers-color-scheme:dark){.leaflet-tile-pane{filter:invert(.92) hue-rotate(180deg) saturate(.45) brightness(.85) contrast(.9)}}
 path.route{stroke:var(--acc);stroke-width:3.5;fill:none;stroke-dasharray:4 8;stroke-linecap:round;animation:march 1s linear infinite}
 path.route.road{stroke-dasharray:none;stroke-width:5;opacity:.85;animation:none}
 path.route.d2{stroke:light-dark(#3b8aa0,#7fd0e6)}path.route.d3{stroke:light-dark(#7c8a1e,#d3e271)}path.route.d4{stroke:light-dark(#b0577f,#f4a6c8)}path.route.d5{stroke:light-dark(#c27a17,#ffc56d)}
