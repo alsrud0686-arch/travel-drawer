@@ -1016,7 +1016,7 @@ function weather(t) {
   if (a < fLo) { const e2 = mn(e, add(fLo, -1)); jobs.push(q(`https://archive-api.open-meteo.com/v1/archive?${ll}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum&start_date=${iso(a)}&end_date=${iso(e2)}`).then(j => take(j, 'past'))); }
   if (e > fHi) { const s3 = mx(a, add(fHi, 1)); jobs.push(q(`https://archive-api.open-meteo.com/v1/archive?${ll}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum&start_date=${iso(ly(s3))}&end_date=${iso(ly(e))}`).then(j => take(j, 'ly', 1))); }
   return (WXC[key] = Promise.allSettled(jobs).then(() => {
-    if (!Object.keys(out).length) { delete WXC[key]; return null; }
+    if (!Object.keys(out).length) { setTimeout(() => delete WXC[key], 10 * 6e4); return null; }
     store[key] = { at: Date.now(), v: out }; const ks = Object.keys(store); ks.slice(0, Math.max(0, ks.length - 24)).forEach(k => delete store[k]);
     try { localStorage.setItem('td.wx', JSON.stringify(store)); } catch (x) { }
     return out;
