@@ -1,0 +1,48 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /trips/{tripId} {
+      function signedIn() { return request.auth != null; }
+      function me() { return request.auth.uid; }
+      function isMember() { return signedIn() && me() in resource.data.members; }
+      function isOwner() { return signedIn() && me() == resource.data.owner; }
+      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+      // 초대받은 사람만 읽기
+      allow read: if isMember();
+
+      // 내 여행 올리기
+      allow create: if signedIn()
+        && request.resource.data.owner == me()
+        && request.resource.data.members == [me()]
+        && request.resource.data.invite is string
+        && request.resource.data.invite.size() >= 16;
+
+      allow update: if
+        // 함께하는 사람이 여행 내용을 고칠 때
+        (isMember()
+          && changed().hasOnly(['trip', 'updatedAt', 'updatedBy'])
+          && request.resource.data.updatedBy == me())
+        // 만든 사람: 초대 링크 새로 만들기, 내보내기 등
+        || (isOwner()
+          && request.resource.data.owner == resource.data.owner
+          && me() in request.resource.data.members)
+        // 초대 링크로 들어오기 (링크 속 코드가 맞아야 함)
+        || (signedIn() && !(me() in resource.data.members)
+          && changed().hasOnly(['members', 'memberInfo', 'joins'])
+          && request.resource.data.joins[me()] == resource.data.invite
+          && request.resource.data.joins.diff(resource.data.joins).affectedKeys().hasOnly([me()])
+          && request.resource.data.memberInfo.diff(resource.data.memberInfo).affectedKeys().hasOnly([me()])
+          && request.resource.data.members.hasAll(resource.data.members)
+          && request.resource.data.members.size() == resource.data.members.size() + 1
+          && me() in request.resource.data.members)
+        // 여행에서 나가기
+        || (isMember() && !isOwner()
+          && changed().hasOnly(['members'])
+          && request.resource.data.members.toSet() == resource.data.members.toSet().difference([me()].toSet()));
+
+      // 만든 사람만 삭제
+      allow delete: if isOwner();
+    }
+  }
+}
