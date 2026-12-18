@@ -549,7 +549,7 @@ document.addEventListener('click', e => {
     kick: () => { const nm = (t._c.info[id] || {}).n || '이 사람'; ask(`${nm}님을 여행에서 내보낼까요?`, async () => { if (await tripRef(t, (fs, ref) => fs.updateDoc(ref, { members: fs.arrayRemove(id), ['memberInfo.' + id]: fs.deleteField(), ['joins.' + id]: fs.deleteField() }))) { t._c.members = t._c.members.filter(u => u !== id); persist(); render(); shareModal(t); toast('내보냈어요'); } }, '내보내기'); },
     openToday: () => open(id, 'today'),
     copyPub: () => { const tr = S.trips[id]; if (tr) copyText(pubLink(tr), '공개 링크를 복사했어요 · 누구나 볼 수 있어요'); },
-    pubAll: () => { const ts = list().filter(x => x._c && !x.pub); ask(`클라우드 여행 ${ts.length}개를 누구나 볼 수 있게 공개할까요? 예약 번호·예약 메모·예산·사진은 빼고 공개돼요.`, async () => { ts.forEach(x => { x.pub = true; save(x); }); await pushAll(); for (const x of ts) await syncPub(x.id, S.trips[x.id] || x); render(); toast(`여행 ${ts.length}개를 공개했어요 🌐`); }, '모두 공개'); },
+    pubAll: () => { const ts = list().filter(x => x._c && !x.pub); ask(`클라우드 여행 ${ts.length}개를 누구나 볼 수 있게 공개할까요? 예약 번호·예약 메모·예산·참고 링크·사진은 빼고 공개돼요.`, async () => { ts.forEach(x => { x.pub = true; save(x); }); await pushAll(); for (const x of ts) await syncPub(x.id, S.trips[x.id] || x); render(); toast(`여행 ${ts.length}개를 공개했어요 🌐`); }, '모두 공개'); },
     optDay: () => optModal(t, +k), undoOpt: () => { if (!S.undo || S.undo.tid !== t.id) return; t.plan = S.undo.plan; const d = S.undo.d; S.undo = null; save(t); S.rday = d; tPlan(t); motion.after(); toast('원래 순서로 되돌렸어요'); },
     pasteLink, shareTo: () => { const sh = S.shared; close(); S.shared = null; open(id, 'map'); setTimeout(() => sh && sharedPlace(sh), 450); },
     tday: () => { S.tday = +k; S.tdayPicked = true; tToday(t); motion.after(); },
@@ -749,6 +749,7 @@ function startSync() {
     });
     saveBase();
     if (changed) { if (!S.trips[S.cur]) S.cur = list()[0]?.id || null; persist(); softRender(); if (C.lastBy) { toast(`${C.lastBy}님이 여행을 고쳤어요`); C.lastBy = null; } }
+    if (!C.repub) { C.repub = true; list().filter(x => x._c && x.pub).forEach(x => syncPub(x.id, x)); }
     if (changed) applyPub(); arrive(); openPending(); syncUI(); if (C.dirty.size) schedulePush(); askUpload();
   }, e => { console.warn(e); C.state = 'err'; C.err = e.code === 'permission-denied' ? 'Firestore 보안 규칙이 아직 게시되지 않았어요' : '동기화 연결에 문제가 있어요'; syncUI(); });
 }
@@ -853,7 +854,7 @@ function shareModal(t) {
   else {
     const c = t._c, own = c.owner === C.user.uid, link = inviteLink(t);
     body = `<div class="mlist">${c.members.map(u => { const i = c.info[u] || {}; return `<div class="mrow">${avatar(i)}<b>${h(i.n || '여행자')}</b>${u === c.owner ? '<span class="badge">만든 사람</span>' : ''}${u === C.user.uid ? '<span class="muted" style="font-size:13px">나</span>' : ''}${own && u !== c.owner ? `<button type="button" class="btn sm ghost" data-a="kick" data-id="${h(u)}" style="margin-left:auto">내보내기</button>` : ''}</div>`; }).join('')}</div>
-    <section class="pubbox"><label class="chk"><input type="checkbox" id="pubTg" ${t.pub ? 'checked' : ''}><span><b>누구나 볼 수 있게 공개</b><small>로그인 없이 사이트에서 볼 수 있어요. 고치기는 초대받은 사람만 할 수 있어요.</small></span></label>${t.pub ? `<div class="quick"><input value="${h(pubLink(t))}" readonly aria-label="공개 링크"><button type="button" class="btn sm" data-a="copyPub" data-id="${h(t.id)}">${ic('copy')}공개 링크</button></div>` : ''}<span class="hint">예약 번호·예약 메모·예산·정산·사진은 공개되지 않아요.</span></section>
+    <section class="pubbox"><label class="chk"><input type="checkbox" id="pubTg" ${t.pub ? 'checked' : ''}><span><b>누구나 볼 수 있게 공개</b><small>로그인 없이 사이트에서 볼 수 있어요. 고치기는 초대받은 사람만 할 수 있어요.</small></span></label>${t.pub ? `<div class="quick"><input value="${h(pubLink(t))}" readonly aria-label="공개 링크"><button type="button" class="btn sm" data-a="copyPub" data-id="${h(t.id)}">${ic('copy')}공개 링크</button></div>` : ''}<span class="hint">예약 번호·예약 메모·예산·정산·참고 링크·사진은 공개되지 않아요.</span></section>
     <label>초대 링크 <span class="hint">함께 고칠 사람에게</span><div class="quick"><input value="${h(link)}" readonly aria-label="초대 링크"><button type="button" class="btn sm pri" data-a="copy" data-v="${h(link)}">${ic('copy')}복사</button></div></label>
     <div class="foot2" style="justify-content:flex-start">${navigator.share ? `<button type="button" class="btn sm" data-a="shareLink">${ic('share')}카톡 등으로 보내기</button>` : ''}${own ? `<button type="button" class="btn sm ghost" data-a="newInvite">초대 링크 새로 만들기</button>` : ''}</div>
     <p class="hint" style="margin:0">링크를 받은 사람은 구글로 로그인하면 바로 함께 고칠 수 있어요. 고친 내용은 몇 초 안에 서로의 화면에 나타나요. 링크가 퍼졌다면 ‘새로 만들기’로 예전 링크를 막아주세요. 사진은 각자 기기에만 남아요.</p>`;
@@ -1232,7 +1233,7 @@ async function pasteLink() {
 
 /* ── 공개 보기: 누구나 보고, 고치기는 초대받은 사람만 ── */
 const RO_OK = new Set(['go', 'newTrip', 'open', 'tab', 'ast', 'ay', 'day', 'cat', 'sel', 'desel', 'toggleRoute', 'rday', 'mode', 'roadCalc', 'tday', 'locate', 'copy', 'copyRules', 'account', 'setup', 'signin', 'signout', 'upAll', 'install', 'export', 'import', 'mapSettings', 'openToday', 'share', 'copyPub', 'pubAll']);
-const pubCopy = t => { const o = strip(t); delete o.booking; delete o.budget; o.bookings = (o.bookings || []).map(b => ({ id: b.id, type: b.type, title: b.title, date: b.date || '', time: b.time || '', end: b.end || '', endTime: b.endTime || '', where: b.where || '' })); o.photos = []; o.cover = ''; return o; };
+const pubCopy = t => { const o = strip(t); delete o.booking; delete o.budget; o.link = ''; (o.places || []).forEach(p => { delete p.link; }); o.bookings = (o.bookings || []).map(b => ({ id: b.id, type: b.type, title: b.title, date: b.date || '', time: b.time || '', end: b.end || '', endTime: b.endTime || '', where: b.where || '' })); o.photos = []; o.cover = ''; return o; };
 const pubLink = t => `${location.origin}${location.pathname}#t=${t.id}`;
 function startPub() {
   if (C.unpub || !C.db) return; const { fs } = C;
