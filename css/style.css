@@ -585,6 +585,35 @@ code{background:var(--bg);border:1px solid var(--line);border-radius:3px;padding
 .nav a{white-space:nowrap}
 @media(max-width:460px){.logo{font-size:15px}.nav{gap:8px}.acct{width:36px;height:36px}.nav a{padding:10px 2px}.nav a[data-nav=archive]{display:none}}
 
+
+/* ── 동선 자동 정리 · 링크 담기 ── */
+.dcol header .dh{display:flex;gap:4px;align-items:center}
+.dcol header .dh .ib{width:32px;height:32px}
+.optbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px dashed var(--lav2);border-radius:6px;background:color-mix(in srgb,var(--lav) 40%,transparent)}
+.optsum{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 16px;border:1px solid var(--ink);border-radius:8px;background:var(--bg)}
+.optsum>div{display:flex;flex-direction:column;gap:1px}
+.optsum small{font-size:12px;color:var(--mute)}
+.optsum b{font-size:22px;font-variant-numeric:tabular-nums}
+.optsum span{font-size:13px;color:var(--mute)}
+.optsum .good b{color:var(--acc)}
+.optsum .arr2{font-size:20px;color:var(--mute);animation:nudge 1.4s ease-in-out infinite}
+.optsum .saved2{margin-left:auto;background:var(--lime);border:1px solid var(--ink);border-radius:6px;padding:8px 12px;animation:popIn .5s .15s var(--spring) both}
+.optsum .saved2 b{font-size:20px;color:var(--ink)}.optsum .saved2 span{color:var(--ink)}
+.okmsg{padding:12px 14px;border-radius:6px;background:var(--lime);border:1px solid var(--ink);font-weight:600}
+.optgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.optl{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.optl li{display:flex;gap:8px;align-items:center;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:4px;background:var(--card);animation:fadeUp .4s var(--out) both;animation-delay:calc(var(--i,0)*40ms)}
+.optl li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.optl li small{color:var(--mute);font-size:12px;white-space:nowrap}
+.optl i{font-style:normal;width:20px;height:20px;border-radius:50%;background:var(--ink);color:var(--card);display:inline-grid;place-items:center;font-size:11px;flex:none}
+.optl.aft i{background:var(--acc)}
+.optck{display:flex;flex-direction:column;gap:6px}
+@media(max-width:520px){.optgrid{grid-template-columns:1fr}.optsum .saved2{margin-left:0}}
+.tpick{display:flex;flex-direction:column;gap:8px}
+.tpick .btn{justify-content:flex-start;gap:10px;min-height:52px}
+.tpick .btn span{font-size:20px}
+.tpick .btn small{margin-left:auto;font-weight:500}
+
 @media (prefers-reduced-motion:reduce){
  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
  .reveal,.cards .card.reveal{opacity:1;transform:none}
