@@ -13,4 +13,4 @@ window.TD_FIREBASE = {
    넣어두면 모든 기기와 방문자가 구글 지도를 봐요. 브라우저용 키는 원래 공개되는 값이라,
    Google Cloud 콘솔에서 '웹사이트 제한'을 https://alsrud0686-arch.github.io/* 로 꼭 걸어두세요.
    비워두면 브라우저마다 '지도 설정'에 넣은 키를 쓰고, 없으면 OpenStreetMap을 써요. */
-window.TD_GMAPS_KEY = '';
+window.TD_GMAPS_KEY = 'AIzaSyCvjGN4_7TGXwhEsckP76M_gt6KPGrXtoU';
