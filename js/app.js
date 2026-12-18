@@ -93,44 +93,132 @@ function route() {
 function go(v) { if (location.hash === '#' + v) route(); else location.hash = v; }
 addEventListener('hashchange', route);
 
-/* ── maps ── */
+/* ── maps: OpenStreetMap(Leaflet) 기본, 구글 지도 키가 있으면 구글 지도 ── */
 const TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const MAPS = {}, JETS = {};
-function mkMap(el, key, c, z) {
-  if (MAPS[key]) { cancelAnimationFrame(JETS[key]); try { MAPS[key].stop(); MAPS[key].remove(); } catch (e) { } delete MAPS[key]; }
-  if (!el || !window.L) { if (el) el.innerHTML = '<div class="empty" style="height:100%;justify-content:center">지도를 불러오지 못했어요. 인터넷 연결을 확인해주세요.</div>'; return null; }
-  const m = L.map(el, { zoomControl: false, zoomSnap: .25, minZoom: 2, maxZoom: 19, worldCopyJump: true }).setView(c || [30, 127], z || (c ? 10 : 3), { animate: false });
-  L.control.zoom({ position: 'bottomright' }).addTo(m);
-  m.attributionControl.setPrefix(false);
-  L.tileLayer(TILE, { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' }).addTo(m);
-  MAPS[key] = m; return m;
+const MAPS = {}, GEN = {};
+const gkey = () => { try { return localStorage.getItem('td.gkey') || ''; } catch (e) { return ''; } };
+let gPromise = null, gFailed = false;
+const useGoogle = () => !!gkey() && !gFailed;
+window.gm_authFailure = () => { if (gFailed) return; gFailed = true; toast('구글 지도 키를 쓸 수 없어요 · 기본 지도로 보여드려요'); render(); };
+function loadGoogle() {
+  if (window.google?.maps?.Map) return Promise.resolve(window.google);
+  if (gPromise) return gPromise;
+  gPromise = new Promise((res, rej) => {
+    window.__tdg = () => res(window.google);
+    const s = document.createElement('script');
+    s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(gkey())}&v=weekly&language=ko&region=KR&loading=async&callback=__tdg`;
+    s.async = true; s.onerror = () => { gFailed = true; gPromise = null; rej(new Error('gload')); };
+    document.head.append(s);
+  });
+  return gPromise;
 }
-const alive = m => Object.values(MAPS).includes(m) && m._container && m._container.isConnected;
-const later = (m, f) => setTimeout(() => { if (alive(m)) { m.invalidateSize({ animate: false }); f && f(); } }, 80);
-function pinIcon(n, cls, i = 0) { return L.divIcon({ className: '', html: `<div class="pin ${cls}" style="--d:${reduced() ? 0 : Math.min(i, 30) * 45}ms"><span>${h(n)}</span></div>`, iconSize: [32, 32], iconAnchor: [16, 39] }); }
-function fit(m, pts, c, z) { if (pts.length > 1) m.fitBounds(L.latLngBounds(pts), { padding: [50, 50], maxZoom: 14, animate: false }); else if (pts.length === 1) m.setView(pts[0], 13, { animate: false }); else if (c) m.setView(c, z || 10, { animate: false }); }
-function jet(m, key, pts) {
-  if (reduced() || pts.length < 2) return;
-  const seg = []; let tot = 0; for (let i = 1; i < pts.length; i++) { const d = km(pts[i - 1], pts[i]); seg.push(d); tot += d; }
-  if (!tot) return;
-  const mk = L.marker(pts[0], { interactive: false, keyboard: false, icon: L.divIcon({ className: '', html: '<div class="jetm">✈️</div>', iconSize: [24, 24], iconAnchor: [12, 12] }), zIndexOffset: 2000 }).addTo(m);
-  const el = () => mk.getElement()?.firstChild; const dur = Math.min(14000, 4000 + pts.length * 900); let t0;
-  const step = ts => {
-    if (!alive(m)) return; t0 = t0 || ts; let f = ((ts - t0) % dur) / dur * tot, i = 0;
-    while (i < seg.length - 1 && f > seg[i]) { f -= seg[i]; i++; }
-    const a = pts[i], b = pts[i + 1], k = seg[i] ? f / seg[i] : 0, ll = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-    mk.setLatLng(ll); const p1 = m.latLngToLayerPoint(a), p2 = m.latLngToLayerPoint(b); const e = el(); if (e) e.style.transform = `rotate(${Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI + 45}deg)`;
-    JETS[key] = requestAnimationFrame(step);
+const DAYC = { light: ['#7a52c9', '#3b8aa0', '#7c8a1e', '#b0577f', '#c27a17'], dark: ['#c6a8ff', '#7fd0e6', '#d3e271', '#f4a6c8', '#ffc56d'] };
+const dayColor = d => DAYC[DARK.matches ? 'dark' : 'light'][((d || 1) - 1) % 5];
+const GLIGHT = [{ elementType: 'geometry', stylers: [{ color: '#f6f5f0' }] }, { elementType: 'labels.text.fill', stylers: [{ color: '#5f5b66' }] }, { elementType: 'labels.text.stroke', stylers: [{ color: '#f6f5f0' }] }, { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#b9dde7' }] }, { featureType: 'water', elementType: 'labels.text.fill', stylers: [{ color: '#5d8794' }] }, { featureType: 'landscape.natural', elementType: 'geometry', stylers: [{ color: '#eef0e2' }] }, { featureType: 'poi', elementType: 'geometry', stylers: [{ color: '#ecebe2' }] }, { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#e1eac4' }] }, { featureType: 'poi', elementType: 'labels.icon', stylers: [{ saturation: -70 }, { lightness: 15 }] }, { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#ffffff' }] }, { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#e8dcf6' }] }, { featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{ color: '#d4c2ee' }] }, { featureType: 'road', elementType: 'labels.icon', stylers: [{ saturation: -80 }] }, { featureType: 'transit', elementType: 'geometry', stylers: [{ color: '#e6e3dc' }] }, { featureType: 'administrative', elementType: 'geometry.stroke', stylers: [{ color: '#c9c4d6' }] }];
+const GDARK = [{ elementType: 'geometry', stylers: [{ color: '#1e1d24' }] }, { elementType: 'labels.text.fill', stylers: [{ color: '#a7a2ae' }] }, { elementType: 'labels.text.stroke', stylers: [{ color: '#141318' }] }, { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#132730' }] }, { featureType: 'landscape.natural', elementType: 'geometry', stylers: [{ color: '#22232a' }] }, { featureType: 'poi', elementType: 'geometry', stylers: [{ color: '#25242c' }] }, { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#262f24' }] }, { featureType: 'poi', elementType: 'labels.icon', stylers: [{ saturation: -80 }, { lightness: -30 }] }, { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#2e2c36' }] }, { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#3f3358' }] }, { featureType: 'transit', elementType: 'geometry', stylers: [{ color: '#2a2931' }] }];
+const pinHtml = (n, cls, i = 0) => `<div class="pin ${cls}" style="--d:${reduced() ? 0 : Math.min(i, 30) * 45}ms"><span>${h(n)}</span></div>`;
+function pathSeg(pts) { const seg = []; let tot = 0; for (let i = 1; i < pts.length; i++) { const d = km(pts[i - 1], pts[i]); seg.push(d); tot += d; } return { seg, tot }; }
+function along(pts, seg, tot, f) { f *= tot; let i = 0; while (i < seg.length - 1 && f > seg[i]) { f -= seg[i]; i++; } const a = pts[i], b = pts[i + 1], k = seg[i] ? f / seg[i] : 0; return { ll: [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], a, b }; }
+function dropMap(key) { const m = MAPS[key]; if (m) { try { m.remove(); } catch (e) { } delete MAPS[key]; } }
+async function mkMap(el, key, c, z) {
+  const gen = GEN[key] = (GEN[key] || 0) + 1; dropMap(key);
+  if (!el) return null;
+  if (useGoogle()) { try { await loadGoogle(); if (GEN[key] !== gen || !el.isConnected) return null; const a = googleMap(el, c, z); MAPS[key] = a; return a; } catch (e) { if (GEN[key] !== gen) return null; toast('구글 지도를 불러오지 못했어요 · 기본 지도로 보여드려요'); } }
+  if (!window.L) { el.innerHTML = '<div class="empty" style="height:100%;justify-content:center">지도를 불러오지 못했어요. 인터넷 연결을 확인해주세요.</div>'; return null; }
+  const a = leafletMap(el, c, z); MAPS[key] = a; return a;
+}
+function leafletMap(el, c, z) {
+  const m = L.map(el, { zoomControl: false, zoomSnap: .25, minZoom: 2, maxZoom: 19, worldCopyJump: true }).setView(c || [30, 127], z || (c ? 10 : 3), { animate: false });
+  L.control.zoom({ position: 'bottomright' }).addTo(m); m.attributionControl.setPrefix(false);
+  L.tileLayer(TILE, { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' }).addTo(m);
+  let dead = false, raf = 0;
+  const A = {
+    kind: 'osm',
+    pin(ll, n, cls, i, o = {}) { const mk = L.marker(ll, { icon: L.divIcon({ className: '', html: pinHtml(n, cls, i), iconSize: [32, 32], iconAnchor: [16, 39] }), title: o.title || '', draggable: !!o.draggable, zIndexOffset: o.top ? 1000 : 0 }).addTo(m); if (o.onClick) mk.on('click', o.onClick); if (o.onDrag) mk.on('dragend', e => { const p = e.target.getLatLng(); o.onDrag([p.lat, p.lng]); }); },
+    line(pts, d, road) { L.polyline(pts, { className: 'route' + (road ? ' road' : '') + ' d' + (((d || 1) - 1) % 5 + 1), interactive: false }).addTo(m); },
+    fit(pts, cc, zz, mx = 14) { if (pts.length > 1) m.fitBounds(L.latLngBounds(pts), { padding: [50, 50], maxZoom: mx, animate: false }); else if (pts.length === 1) m.setView(pts[0], 13, { animate: false }); else if (cc) m.setView(cc, zz || 10, { animate: false }); },
+    view(ll, zz) { m.setView(ll, Math.max(m.getZoom(), zz), { animate: false }); },
+    onClick(cb) { m.on('click', e => cb([e.latlng.lat, e.latlng.lng])); },
+    cursor(on) { el.classList.toggle('picking', !!on); },
+    refresh(f) { setTimeout(() => { if (!dead && el.isConnected) { m.invalidateSize({ animate: false }); f && f(); } }, 80); },
+    jet(pts) {
+      if (reduced() || pts.length < 2) return; const { seg, tot } = pathSeg(pts); if (!tot) return;
+      const mk = L.marker(pts[0], { interactive: false, keyboard: false, icon: L.divIcon({ className: '', html: '<div class="jetm">✈️</div>', iconSize: [24, 24], iconAnchor: [12, 12] }), zIndexOffset: 2000 }).addTo(m);
+      const dur = Math.min(14000, 4000 + pts.length * 900); let t0;
+      const step = ts => { if (dead) return; t0 = t0 || ts; const { ll, a, b } = along(pts, seg, tot, ((ts - t0) % dur) / dur); mk.setLatLng(ll); const p1 = m.latLngToLayerPoint(a), p2 = m.latLngToLayerPoint(b), e = mk.getElement()?.firstChild; if (e) e.style.transform = `rotate(${Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI + 45}deg)`; raf = requestAnimationFrame(step); };
+      raf = requestAnimationFrame(step);
+    },
+    remove() { dead = true; cancelAnimationFrame(raf); m.stop(); m.remove(); }
   };
-  JETS[key] = requestAnimationFrame(step);
+  return A;
+}
+function googleMap(el, c, z) {
+  const g = google.maps; el.innerHTML = '';
+  const map = new g.Map(el, { center: { lat: (c || [30, 127])[0], lng: (c || [30, 127])[1] }, zoom: z || (c ? 10 : 3), styles: DARK.matches ? GDARK : GLIGHT, disableDefaultUI: true, zoomControl: true, zoomControlOptions: { position: g.ControlPosition.RIGHT_BOTTOM }, gestureHandling: 'cooperative', clickableIcons: false, backgroundColor: DARK.matches ? '#132730' : '#b9dde7' });
+  const items = [], timers = []; let dead = false, raf = 0;
+  const LL = p => new g.LatLng(p[0], p[1]);
+  class Html extends g.OverlayView {
+    constructor(pos, html, ax, ay, o = {}) { super(); this.pos = LL(pos); this.html = html; this.ax = ax; this.ay = ay; this.o = o; this.setMap(map); }
+    onAdd() {
+      const d = this.div = document.createElement('div'); d.style.cssText = `position:absolute;cursor:${this.o.onClick || this.o.draggable ? 'pointer' : 'default'};z-index:${this.o.z || 1};touch-action:none`; d.innerHTML = this.html; if (this.o.title) d.title = this.o.title;
+      if (this.o.passive) d.style.pointerEvents = 'none';
+      (this.o.passive ? this.getPanes().overlayLayer : this.getPanes().overlayMouseTarget).appendChild(d);
+      g.OverlayView.preventMapHitsAndGesturesFrom(d);
+      let drag = null;
+      d.addEventListener('pointerdown', e => { if (!this.o.draggable) return; const r = el.getBoundingClientRect(), tip = this.getProjection().fromLatLngToContainerPixel(this.pos); drag = { dx: e.clientX - r.left - tip.x, dy: e.clientY - r.top - tip.y, moved: false }; d.setPointerCapture(e.pointerId); });
+      d.addEventListener('pointermove', e => { if (!drag) return; const r = el.getBoundingClientRect(); const ll = this.getProjection().fromContainerPixelToLatLng(new g.Point(e.clientX - r.left - drag.dx, e.clientY - r.top - drag.dy)); if (ll) { this.pos = ll; drag.moved = true; this.draw(); } });
+      d.addEventListener('pointerup', () => { if (!drag) return; const mv = drag.moved; drag = null; if (mv && this.o.onDrag) this.o.onDrag([this.pos.lat(), this.pos.lng()]); else this.o.onClick && this.o.onClick(); });
+      if (!this.o.draggable && this.o.onClick) d.addEventListener('click', () => this.o.onClick());
+    }
+    draw() { const p = this.getProjection()?.fromLatLngToDivPixel(this.pos); if (p && this.div) { this.div.style.left = (p.x - this.ax) + 'px'; this.div.style.top = (p.y - this.ay) + 'px'; } }
+    onRemove() { this.div?.remove(); this.div = null; }
+    move(ll) { this.pos = LL(ll); this.draw(); }
+  }
+  const A = {
+    kind: 'google',
+    pin(ll, n, cls, i, o = {}) { items.push(new Html(ll, pinHtml(n, cls, i), 16, 39, { ...o, z: o.top ? 20 : 10 })); },
+    line(pts, d, road) {
+      const col = dayColor(d);
+      if (road) { items.push(new g.Polyline({ map, path: pts.map(LL), strokeColor: col, strokeOpacity: .85, strokeWeight: 5, clickable: false })); return; }
+      const pl = new g.Polyline({ map, path: pts.map(LL), strokeOpacity: 0, clickable: false, icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 1, strokeColor: col, scale: 3 }, offset: '0', repeat: '12px' }] });
+      items.push(pl);
+      if (!reduced()) { let n = 0; timers.push(setInterval(() => { n = (n + 1) % 12; const ic = pl.get('icons'); ic[0].offset = n + 'px'; pl.set('icons', ic); }, 70)); }
+    },
+    fit(pts, cc, zz, mx = 14) {
+      if (pts.length > 1) { const b = new g.LatLngBounds(); pts.forEach(p => b.extend(LL(p))); map.fitBounds(b, 50); g.event.addListenerOnce(map, 'idle', () => { if (map.getZoom() > mx) map.setZoom(mx); }); }
+      else if (pts.length === 1) { map.setCenter(LL(pts[0])); map.setZoom(13); } else if (cc) { map.setCenter(LL(cc)); map.setZoom(zz || 10); }
+    },
+    view(ll, zz) { map.setCenter(LL(ll)); if (map.getZoom() < zz) map.setZoom(zz); },
+    onClick(cb) { map.addListener('click', e => cb([e.latLng.lat(), e.latLng.lng()])); },
+    cursor(on) { map.setOptions({ draggableCursor: on ? 'crosshair' : null }); },
+    refresh(f) { setTimeout(() => { if (!dead && el.isConnected) f && f(); }, 80); },
+    jet(pts) {
+      if (reduced() || pts.length < 2) return; const { seg, tot } = pathSeg(pts); if (!tot) return;
+      const mk = new Html(pts[0], '<div class="jetm">✈️</div>', 12, 12, { passive: true, z: 30 }); items.push(mk);
+      const dur = Math.min(14000, 4000 + pts.length * 900); let t0;
+      const step = ts => { if (dead) return; t0 = t0 || ts; const { ll, a, b } = along(pts, seg, tot, ((ts - t0) % dur) / dur); mk.move(ll); const pr = mk.getProjection(); if (pr && mk.div) { const p1 = pr.fromLatLngToDivPixel(LL(a)), p2 = pr.fromLatLngToDivPixel(LL(b)); mk.div.firstChild.style.transform = `rotate(${Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI + 45}deg)`; } raf = requestAnimationFrame(step); };
+      raf = requestAnimationFrame(step);
+    },
+    remove() { dead = true; cancelAnimationFrame(raf); timers.forEach(clearInterval); items.forEach(x => x.setMap(null)); g.event.clearInstanceListeners(map); el.innerHTML = ''; }
+  };
+  return A;
 }
 DARK.addEventListener('change', () => render());
 
 /* external lookups */
 let lastGeo = 0;
 async function geocode(q, t) {
+  const c = t && center(t);
+  if (useGoogle()) {
+    try {
+      await loadGoogle(); const { Place } = await google.maps.importLibrary('places');
+      const req = { textQuery: q, fields: ['displayName', 'formattedAddress', 'location'], language: 'ko', maxResultCount: 7 }; if (c) req.locationBias = { lat: c[0], lng: c[1] };
+      const { places } = await Place.searchByText(req);
+      if (places && places.length) return places.filter(p => p.location).map(p => ({ name: p.displayName, display_name: p.formattedAddress || p.displayName, lat: p.location.lat(), lon: p.location.lng(), src: 'google' }));
+    } catch (e) { console.warn('google places', e); }
+  }
   const wait = 1100 - (Date.now() - lastGeo); if (wait > 0) await new Promise(r => setTimeout(r, wait)); lastGeo = Date.now();
-  const c = t && center(t); let url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=7&accept-language=ko&q=${encodeURIComponent(q)}`;
+  let url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=7&accept-language=ko&q=${encodeURIComponent(q)}`;
   if (c) url += `&viewbox=${c[1] - 1.5},${c[0] + 1.5},${c[1] + 1.5},${c[0] - 1.5}`;
   const r = await fetch(url, { headers: { Accept: 'application/json' } }); if (!r.ok) throw new Error('geo'); return r.json();
 }
@@ -170,11 +258,13 @@ function wmap(ts) {
   const vis = ts.map(t => ({ t, c: center(t) })).filter(x => x.c);
   const placeN = ts.reduce((a, t) => a + t.places.length, 0), pinned = ts.reduce((a, t) => a + t.places.filter(has).length, 0);
   $('#wside').innerHTML = `<div class="kv"><div><b class="big" data-count="${ts.filter(t => stat(t) === 'done').length}">0</b><span>다녀온 여행</span></div><div><b class="big" data-count="${placeN}">0</b><span>담아둔 장소</span></div></div><div class="muted" style="font-size:14px">지도에 핀이 꽂힌 장소 ${pinned}곳 · 위치를 정하지 않은 장소 ${placeN - pinned}곳</div><div class="tlist">${ts.map(t => `<button data-a="open" data-id="${h(t.id)}"><span>${h(t.emoji)}</span><b>${h(t.name)}</b><small class="muted">${h(dday(t) || STL[stat(t)])}</small></button>`).join('') || '<p class="muted">여행을 만들면 여기에 모여요.</p>'}</div>`;
-  const m = mkMap($('#wmap'), 'w', vis[0]?.c || [30, 127], vis.length ? 5 : 3); if (!m) return;
-  vis.forEach(({ t, c }, i) => L.marker(c, { icon: pinIcon(t.emoji, 'emo', i * 3), title: t.name }).on('click', () => open(t.id)).addTo(m));
-  const wf = () => { if (vis.length > 1) m.fitBounds(L.latLngBounds(vis.map(x => x.c)), { padding: [60, 60], maxZoom: 6, animate: false }); else if (vis.length) m.setView(vis[0].c, 6, { animate: false }); };
-  wf(); later(m, wf);
-  if (vis.length > 1) { const line = list().filter(t => !t.wish && center(t)).reverse().map(t => center(t)); if (line.length > 1) { L.polyline(line, { className: 'route', interactive: false }).addTo(m); jet(m, 'w', line); } }
+  mkMap($('#wmap'), 'w', vis[0]?.c || [30, 127], vis.length ? 5 : 3).then(m => {
+    if (!m) return;
+    vis.forEach(({ t, c }, i) => m.pin(c, t.emoji, 'emo', i * 3, { title: t.name, onClick: () => open(t.id) }));
+    const wf = () => { if (vis.length > 1) m.fit(vis.map(x => x.c), null, null, 6); else if (vis.length) m.fit([vis[0].c].concat([[vis[0].c[0] + .5, vis[0].c[1] + .5], [vis[0].c[0] - .5, vis[0].c[1] - .5]]), null, null, 6); };
+    wf(); m.refresh(wf);
+    if (vis.length > 1) { const line = list().filter(t => !t.wish && center(t)).reverse().map(t => center(t)); if (line.length > 1) { m.line(line, 1); m.jet(line); } }
+  });
 }
 
 function rTrip() {
@@ -202,25 +292,26 @@ function shown(t) {
 /* map tab */
 function tMap(t) {
   const ps = shown(t); let n = 0; const num = {}; ps.forEach(p => { if (has(p)) num[p.id] = ++n; });
-  $('#tbody').innerHTML = dayChips(t, true) + `<div class="mapgrid${S.pick ? ' picking' : ''}"><div class="plist"><div class="ph"><div class="row"><h2>우리의 장소 <small>${ps.length}</small></h2><button class="btn sm ghost" data-a="addPlace">${ic('plus')}직접 담기</button></div><form class="quick" id="quickForm"><input id="quickQ" placeholder="장소 이름으로 검색해서 담기" aria-label="장소 검색해서 담기" autocomplete="off"><button class="btn sm pri" type="submit">${ic('search')}</button></form><div class="srch">${ic('search')}<input id="pq" placeholder="담아둔 장소에서 찾기" value="${h(S.q)}" aria-label="담아둔 장소 검색"></div><div class="cats">${['전체', ...CATS].map(c => `<button class="chip" data-a="cat" data-k="${c}" aria-pressed="${S.cat === c}">${c}</button>`).join('')}</div></div><div class="items" id="items">${ps.map((p, i) => { const ds = daysOf(t, p.id); return `<button class="it" style="--i:${i}" data-a="sel" data-id="${h(p.id)}" aria-current="${S.sel === p.id}"><span class="tile ${h(p.cat)}">${ic(CI[p.cat] || 'pin')}</span><span><span class="c">${h(p.cat)}${p.fav ? ' <span class="heart">♥</span>' : ''}${p.visited ? ' <span class="tag">다녀옴</span>' : ''}${!has(p) ? ' <span class="tag none">위치 미지정</span>' : p.approx ? ' <span class="tag">대략 위치</span>' : ''}</span><h3>${h(p.name)}</h3>${p.memo ? `<p>${h(p.memo)}</p>` : p.addr ? `<p>${h(p.addr)}</p>` : ''}<span class="f"><span class="muted">${ds.length ? ds.map(d => 'DAY ' + d).join(' · ') : '일정 미정'}</span>${num[p.id] ? `<span class="n">${ic('pin', 'i', 'width:12px;height:12px')} ${num[p.id]}</span>` : ''}</span></span></button>`; }).join('') || '<div class="empty" style="margin:16px">위에서 장소 이름을 검색해 담아보세요.</div>'}</div><div class="foot-note">${ic('sparkle')}선택한 핀은 끌어서 옮길 수 있어요.</div></div><div class="mapcol"><div class="lmap" id="tmap"></div><div class="ov tl"><span class="pill"><b>${h(t.name)}</b><span class="muted">${n}개의 핀</span></span></div><div class="ov tr"><button class="pill" data-a="toggleRoute" aria-pressed="${S.route}">${ic('route')}방문 순서 ${S.route ? '✓' : ''}</button></div><div class="ov bl" id="det"></div>${S.pick ? `<div class="pickbar">${ic('target')}<span>‘${h(pById(t, S.pick)?.name)}’ 위치를 지도에서 눌러주세요</span><button data-a="cancelPick">취소</button></div>` : ''}</div></div>`;
-  const m = mkMap($('#tmap'), 't', center(t), 10); det(t); if (!m) return;
-  const pts = []; let k = 0;
-  ps.forEach(p => {
-    if (!has(p)) return; const on = S.sel === p.id; const cls = on ? 'on' : p.cat === '숙소' ? 'stay' : daysOf(t, p.id).length ? '' : 'soft';
-    const mk = L.marker([p.lat, p.lng], { icon: pinIcon(num[p.id], cls, k++), title: p.name, draggable: on, zIndexOffset: on ? 1000 : 0 }).addTo(m);
-    mk.on('click', () => { S.sel = p.id; tMap(t); });
-    mk.on('dragend', e => { const ll = e.target.getLatLng(); p.lat = +ll.lat.toFixed(6); p.lng = +ll.lng.toFixed(6); delete p.approx; save(t); toast(`‘${p.name}’ 위치를 옮겼어요`); });
-    if (nearC(t, p)) pts.push([p.lat, p.lng]);
+  $('#tbody').innerHTML = dayChips(t, true) + `<div class="mapgrid${S.pick ? ' picking' : ''}"><div class="plist"><div class="ph"><div class="row"><h2>우리의 장소 <small>${ps.length}</small></h2><button class="btn sm ghost" data-a="addPlace">${ic('plus')}직접 담기</button></div><form class="quick" id="quickForm"><input id="quickQ" placeholder="장소 이름으로 검색해서 담기" aria-label="장소 검색해서 담기" autocomplete="off"><button class="btn sm pri" type="submit">${ic('search')}</button></form><div class="srch">${ic('search')}<input id="pq" placeholder="담아둔 장소에서 찾기" value="${h(S.q)}" aria-label="담아둔 장소 검색"></div><div class="cats">${['전체', ...CATS].map(c => `<button class="chip" data-a="cat" data-k="${c}" aria-pressed="${S.cat === c}">${c}</button>`).join('')}</div></div><div class="items" id="items">${ps.map((p, i) => { const ds = daysOf(t, p.id); return `<button class="it" style="--i:${i}" data-a="sel" data-id="${h(p.id)}" aria-current="${S.sel === p.id}"><span class="tile ${h(p.cat)}">${ic(CI[p.cat] || 'pin')}</span><span><span class="c">${h(p.cat)}${p.fav ? ' <span class="heart">♥</span>' : ''}${p.visited ? ' <span class="tag">다녀옴</span>' : ''}${!has(p) ? ' <span class="tag none">위치 미지정</span>' : p.approx ? ' <span class="tag">대략 위치</span>' : ''}</span><h3>${h(p.name)}</h3>${p.memo ? `<p>${h(p.memo)}</p>` : p.addr ? `<p>${h(p.addr)}</p>` : ''}<span class="f"><span class="muted">${ds.length ? ds.map(d => 'DAY ' + d).join(' · ') : '일정 미정'}</span>${num[p.id] ? `<span class="n">${ic('pin', 'i', 'width:12px;height:12px')} ${num[p.id]}</span>` : ''}</span></span></button>`; }).join('') || '<div class="empty" style="margin:16px">위에서 장소 이름을 검색해 담아보세요.</div>'}</div><div class="foot-note">${ic('sparkle')}선택한 핀은 끌어서 옮길 수 있어요.</div></div><div class="mapcol"><div class="lmap" id="tmap"></div><div class="ov tl"><span class="pill"><b>${h(t.name)}</b><span class="muted">${n}개의 핀</span></span></div><div class="ov tr"><button class="pill" data-a="toggleRoute" aria-pressed="${S.route}">${ic('route')}방문 순서 ${S.route ? '✓' : ''}</button><button class="pill" data-a="mapSettings">${ic('map')}${useGoogle() ? '구글 지도' : '지도 설정'}</button></div><div class="ov bl" id="det"></div>${S.pick ? `<div class="pickbar">${ic('target')}<span>‘${h(pById(t, S.pick)?.name)}’ 위치를 지도에서 눌러주세요</span><button data-a="cancelPick">취소</button></div>` : ''}</div></div>`;
+  det(t);
+  mkMap($('#tmap'), 't', center(t), 10).then(m => {
+    if (!m) return;
+    const pts = []; let k = 0;
+    ps.forEach(p => {
+      if (!has(p)) return; const on = S.sel === p.id; const cls = on ? 'on' : p.cat === '숙소' ? 'stay' : daysOf(t, p.id).length ? '' : 'soft';
+      m.pin([p.lat, p.lng], num[p.id], cls, k++, { title: p.name, draggable: on, top: on, onClick: () => { S.sel = p.id; tMap(t); }, onDrag: ll => { p.lat = +ll[0].toFixed(6); p.lng = +ll[1].toFixed(6); delete p.approx; save(t); toast(`‘${p.name}’ 위치를 옮겼어요`); } });
+      if (nearC(t, p)) pts.push([p.lat, p.lng]);
+    });
+    let line = [];
+    if (S.route && S.cat === '전체' && !S.q.trim()) {
+      const days = S.day === 'all' ? Array.from({ length: nDays(t) }, (_, i) => i + 1) : typeof S.day === 'number' ? [S.day] : [];
+      days.forEach(d => { const l = dayLine(t, d).map(x => [x.p.lat, x.p.lng]); if (l.length > 1) { m.line(l, d); if (typeof S.day === 'number') line = l; } });
+    }
+    const sp = S.sel && pById(t, S.sel);
+    const tf = () => { if (sp && has(sp)) m.view([sp.lat, sp.lng], 12); else m.fit(pts, center(t), 10); };
+    tf(); m.refresh(tf); m.jet(line); m.cursor(!!S.pick);
+    m.onClick(ll => { if (!S.pick) return; const p = pById(t, S.pick); if (p) { p.lat = +ll[0].toFixed(6); p.lng = +ll[1].toFixed(6); delete p.approx; save(t); toast(`‘${p.name}’ 위치를 정했어요`); S.sel = p.id; } S.pick = null; tMap(t); });
   });
-  let line = [];
-  if (S.route && S.cat === '전체' && !S.q.trim()) {
-    const days = S.day === 'all' ? Array.from({ length: nDays(t) }, (_, i) => i + 1) : typeof S.day === 'number' ? [S.day] : [];
-    days.forEach(d => { const l = dayLine(t, d).map(x => [x.p.lat, x.p.lng]); if (l.length > 1) { L.polyline(l, { className: 'route d' + (((d - 1) % 5) + 1), interactive: false }).addTo(m); if (typeof S.day === 'number') line = l; } });
-  }
-  const sp = S.sel && pById(t, S.sel);
-  const tf = () => { if (sp && has(sp)) m.setView([sp.lat, sp.lng], Math.max(m.getZoom(), 12), { animate: false }); else fit(m, pts, center(t), 10); };
-  tf(); later(m, tf); jet(m, 't', line);
-  m.on('click', e => { if (!S.pick) return; const p = pById(t, S.pick); if (p) { p.lat = +e.latlng.lat.toFixed(6); p.lng = +e.latlng.lng.toFixed(6); delete p.approx; save(t); toast(`‘${p.name}’ 위치를 정했어요`); S.sel = p.id; } S.pick = null; tMap(t); });
 }
 function det(t) {
   const el = $('#det'); if (!el) return; const p = S.sel && pById(t, S.sel);
@@ -265,13 +356,15 @@ function routeBox(t) {
   return `<div class="route-wrap"><section class="rbox" aria-label="하루 동선"><h3>DAY ${d} 동선<div class="seg"><button data-a="mode" data-k="car" aria-pressed="${S.mode === 'car'}">${ic('car')}차량</button><button data-a="mode" data-k="walk" aria-pressed="${S.mode === 'walk'}">${ic('walk')}도보</button></div></h3><div class="lmap" id="rmap"></div>${line.length > 1 ? `<div class="tot"><div><b data-count="${tot.toFixed(1)}" data-dec="1">0</b><span class="muted">${road ? '실제 도로 이동거리' : '예상 이동거리'} (km)</span></div><div><b>${fmin(totm)}</b><span class="muted">${road ? '실제 도로 이동시간' : '예상 이동시간'}</span></div>${road ? '' : `<button class="btn sm pri" data-a="roadCalc" style="align-self:center">${ic('route')}실제 도로로 계산</button>`}</div>` : ''}<p class="hint">${road ? `OSRM 길찾기 기준 실제 도로 경로예요 (${S.mode === 'car' ? '자동차' : '도보'}).` : '여행지 밖(출국 공항 등)은 빼고 직선거리에 도로 굴곡을 더해 어림한 값이에요.'}</p>${line.length ? `<ol class="legs">${legs.join('')}</ol>` : '<p class="muted">위치가 있는 장소를 하루 일정에 2곳 이상 담으면 동선을 볼 수 있어요.</p>'}${miss.length ? `<div class="miss"><strong>위치 미지정 ${miss.length}곳은 계산에서 빠져요.</strong>${miss.map(p => `<button class="btn sm ghost" data-a="pick" data-id="${h(p.id)}">${h(p.name)} · 위치 지정</button>`).join('')}</div>` : ''}</section><aside class="rbox"><h3>예약 정보</h3><p class="hint" style="margin:0">항공·숙소·교통 메모를 함께 적어두세요.</p><textarea id="booking" placeholder="예약 번호, 체크인 시간, 이동 메모" style="min-height:340px">${h(t.booking)}</textarea></aside></div>`;
 }
 function rmap(t) {
-  const line = dayLine(t, S.rday), m = mkMap($('#rmap'), 'r', center(t), 10); if (!m) return;
-  const pts = line.map(x => [x.p.lat, x.p.lng]);
-  line.forEach((x, i) => L.marker(pts[i], { icon: pinIcon(i + 1, x.p.cat === '숙소' ? 'stay' : '', i), title: x.p.name }).addTo(m));
-  const rk = t.id + '|' + S.rday + '|' + S.mode + '|' + line.map(x => x.p.id).join(','), road = S.road[rk];
-  if (road) { const g = road.geometry.coordinates.map(c => [c[1], c[0]]); L.polyline(g, { className: 'route road d' + (((S.rday - 1) % 5) + 1), interactive: false }).addTo(m); jet(m, 'r', g.filter((_, i) => i % Math.max(1, Math.floor(g.length / 300)) === 0)); }
-  else if (pts.length > 1) { L.polyline(pts, { className: 'route d' + (((S.rday - 1) % 5) + 1), interactive: false }).addTo(m); jet(m, 'r', pts); }
-  const rf = () => fit(m, pts, center(t), 10); rf(); later(m, rf);
+  const line = dayLine(t, S.rday), day = S.rday;
+  mkMap($('#rmap'), 'r', center(t), 10).then(m => {
+    if (!m) return; const pts = line.map(x => [x.p.lat, x.p.lng]);
+    line.forEach((x, i) => m.pin(pts[i], i + 1, x.p.cat === '숙소' ? 'stay' : '', i, { title: x.p.name }));
+    const road = S.road[t.id + '|' + day + '|' + S.mode + '|' + line.map(x => x.p.id).join(',')];
+    if (road) { const g = road.geometry.coordinates.map(c => [c[1], c[0]]); m.line(g, day, true); m.jet(g.filter((_, i) => i % Math.max(1, Math.floor(g.length / 300)) === 0)); }
+    else if (pts.length > 1) { m.line(pts, day); m.jet(pts); }
+    const rf = () => m.fit(pts, center(t), 10); rf(); m.refresh(rf);
+  });
 }
 
 /* note tab */
@@ -355,6 +448,14 @@ function planForm(x, day) {
 }
 function moveTo(t, x, day, before) { t.plan = t.plan.filter(y => y !== x); x.day = day; let i = -1; if (before) i = t.plan.findIndex(y => y.id === before); if (i < 0) { i = 0; t.plan.forEach((y, k) => { if (y.day <= day) i = k + 1; }); } t.plan.splice(i, 0, x); }
 
+function mapSettings() {
+  const k = gkey();
+  modal(`<h2>지도 설정<button type="button" class="ib" data-a="mclose" aria-label="닫기">${ic('x')}</button></h2><form id="msf"><p style="margin:0">지금은 <b>${useGoogle() ? '구글 지도' : 'OpenStreetMap 기본 지도'}</b>를 쓰고 있어요. 구글 지도 API 키를 넣으면 지도와 장소 검색이 구글로 바뀌어요.</p><label>구글 지도 API 키<input id="gk" value="${h(k)}" placeholder="AIza로 시작하는 키" autocomplete="off" spellcheck="false"></label><div class="locbox" style="font-size:14px;gap:6px"><b>키 만드는 법</b><span>1. <a href="https://console.cloud.google.com/google/maps-apis/start" target="_blank" rel="noopener">Google Cloud 콘솔</a>에서 프로젝트를 만들고 결제 계정을 연결해요.</span><span>2. <b>Maps JavaScript API</b>와 <b>Places API (New)</b>를 사용 설정해요.</span><span>3. 사용자 인증 정보에서 API 키를 만들고, 키 제한에서 웹사이트를 <code>${h(location.origin)}/*</code>로 정해요.</span><span class="hint">개인 사용량은 대개 매달 주어지는 무료 사용량 안에 들어가요.</span></div><p class="hint" style="margin:0">키는 이 브라우저에만 저장되고 백업 파일에는 들어가지 않아요. 다른 기기에서도 한 번씩 넣어주세요. 길찾기(동선 계산)는 한국에서 구글이 제공하지 않아 지금처럼 OSRM을 써요.</p><div class="foot2">${k ? '<button type="button" class="btn ghost del" id="gkDel">키 지우고 기본 지도로</button>' : ''}<button type="button" class="btn ghost" data-a="mclose">취소</button><button class="btn pri" type="submit">저장</button></div></form>`);
+  const apply = v => { try { v ? localStorage.setItem('td.gkey', v) : localStorage.removeItem('td.gkey'); } catch (e) { } close(); if (v && gPromise === null && !window.google?.maps) { gFailed = false; render(); toast('구글 지도로 바꿨어요'); } else if (v) { location.reload(); } else { location.reload(); } };
+  $('#msf').onsubmit = e => { e.preventDefault(); const v = $('#gk').value.trim(); if (v === k) { close(); return; } apply(v); };
+  const d = $('#gkDel'); if (d) d.onclick = () => apply('');
+}
+
 /* ── backup ── */
 async function exportAll() {
   const ts = list(); if (!ts.length) { toast('아직 백업할 여행이 없어요'); return; }
@@ -419,7 +520,7 @@ document.addEventListener('click', e => {
     addPhoto: () => $('#photoFile').click(), cover: () => { t.cover = id; save(t); tNote(t); hydrate(); },
     rmPhoto: () => ask('이 사진을 여행에서 뺄까요? 이 브라우저에서도 지워져요.', async () => { t.photos = t.photos.filter(x => x !== id); if (t.cover === id) t.cover = t.photos[0] || ''; save(t); tNote(t); hydrate(); try { await idb.del(id); } catch (e) { } }, '빼기'),
     delTrip: () => { const n = t.name; close(); setTimeout(() => ask(`‘${n}’ 여행을 통째로 삭제할까요? 되돌릴 수 없어요. 먼저 백업해두면 안전해요.`, () => { t.photos.forEach(p => idb.del(p).catch(() => { })); delete S.trips[t.id]; S.cur = list()[0]?.id || null; save(); go('archive'); toast('여행을 삭제했어요'); }, '삭제'), 220); },
-    export: exportAll, import: () => $('#importFile').click()
+    export: exportAll, import: () => $('#importFile').click(), mapSettings
   };
   A[a] && A[a]();
 });
