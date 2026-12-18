@@ -614,6 +614,20 @@ code{background:var(--bg);border:1px solid var(--line);border-radius:3px;padding
 .tpick .btn span{font-size:20px}
 .tpick .btn small{margin-left:auto;font-weight:500}
 
+
+/* ── 공개 · 보기 전용 ── */
+.pubtag{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--sky);border:1px solid var(--sky2);color:var(--ink)}
+.pubtag svg{width:14px;height:14px}
+.pubtag.ro{background:var(--lime);border-color:var(--ink)}
+.pubbox{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.pubbox .chk{flex-direction:row;align-items:flex-start;gap:10px}
+.pubbox .chk span{display:flex;flex-direction:column;gap:2px}
+.pubbox .chk small{font-weight:400;color:var(--mute);font-size:13px}
+body.ro [data-a=addPlace],body.ro [data-a=editTrip],body.ro [data-a=addMemo],body.ro [data-a=addDayCol],body.ro [data-a=addBook],body.ro [data-a=editBook],body.ro [data-a=rmPack],body.ro [data-a=packTemplate],body.ro [data-a=addPhoto],body.ro [data-a=cover],body.ro [data-a=rmPhoto],body.ro [data-a=visit],body.ro [data-a=fav],body.ro [data-a=pick],body.ro [data-a=editPlace],body.ro [data-a=up],body.ro [data-a=down],body.ro [data-a=addToDay],body.ro [data-a=optDay],body.ro [data-a=undoOpt],body.ro [data-a=editPlan],body.ro [data-a=pasteLink],body.ro #quickForm,body.ro #packForm,body.ro .grip,body.ro .ctl,body.ro #pdrop,body.ro .bookmemo,body.ro .route-wrap>aside,body.ro .dadd,body.ro .foot-note,body.ro .plan-top,body.ro .optbar,body.ro .saved{display:none!important}
+body.ro .route-wrap,body.ro .board{grid-template-columns:1fr}
+body.ro #tbody input:not(#pq):not(#sq):not(#cvA):not(#cvB),body.ro #tbody textarea{pointer-events:none;border-style:dashed;background:transparent}
+body.ro .tick{pointer-events:none}
+
 @media (prefers-reduced-motion:reduce){
  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
  .reveal,.cards .card.reveal{opacity:1;transform:none}
