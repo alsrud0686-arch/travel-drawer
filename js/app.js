@@ -102,7 +102,7 @@ addEventListener('hashchange', route);
 /* ── maps: OpenStreetMap(Leaflet) 기본, 구글 지도 키가 있으면 구글 지도 ── */
 const TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const MAPS = {}, GEN = {};
-const gkey = () => { try { return localStorage.getItem('td.gkey') || ''; } catch (e) { return ''; } };
+const gkey = () => { try { return localStorage.getItem('td.gkey') || window.TD_GMAPS_KEY || ''; } catch (e) { return window.TD_GMAPS_KEY || ''; } };
 let gPromise = null, gFailed = false;
 const useGoogle = () => !!gkey() && !gFailed;
 window.gm_authFailure = () => { if (gFailed) return; gFailed = true; toast('구글 지도 키를 쓸 수 없어요 · 기본 지도로 보여드려요'); render(); };
