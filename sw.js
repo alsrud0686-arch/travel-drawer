@@ -1,5 +1,5 @@
 /* 여행서랍 서비스 워커: 늘 최신 파일을 먼저 받고, 인터넷이 없으면 저장해 둔 걸 보여줘요 */
-const V = 'td-app-10';
+const V = 'td-app-11';
 const KEEP = [V, 'td-lib', 'td-tiles', 'td-data'];
 const SHELL = ['./', './index.html', './css/style.css', './js/app.js', './js/config.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 const LIB = /^https:\/\/(cdn\.jsdelivr\.net\/npm\/(leaflet|sortablejs|pretendard)|fonts\.googleapis\.com|fonts\.gstatic\.com|www\.gstatic\.com\/firebasejs\/)/;

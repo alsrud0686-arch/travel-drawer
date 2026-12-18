@@ -696,7 +696,13 @@ async function cloudBoot() {
   } catch (e) { console.warn(e); C.state = 'err'; C.err = '동기화 도구를 불러오지 못했어요 · 인터넷 연결을 확인해주세요'; syncUI(); }
   C.booting = false;
 }
+const inApp = () => /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp|BAND\/|; wv\)/i.test(navigator.userAgent);
+function inAppWarn() {
+  const url = location.href.split('#')[0] + (C.src === 'local' && fbConfig() ? '#setup=' + b64e(JSON.stringify(fbConfig())) : '');
+  modal(`<h2>다른 브라우저로 열어주세요<button type="button" class="ib" data-a="mclose" aria-label="닫기">${ic('x')}</button></h2><p style="margin:0">지금은 <b>카카오톡·인스타그램 같은 앱 안의 브라우저</b>예요. 구글이 이런 곳에서는 로그인을 막아서 동기화를 할 수 없어요.</p><ol class="steps"><li>오른쪽 위(또는 아래) <b>⋮ / 공유 메뉴</b>에서 <b>다른 브라우저로 열기</b>를 눌러요 (아이폰은 사파리, 안드로이드는 크롬)</li><li>열린 화면에서 ☁️ 버튼 → <b>구글로 로그인</b></li></ol><label>또는 이 주소를 복사해서 사파리·크롬에 붙여넣기<div class="quick"><input value="${h(url)}" readonly aria-label="사이트 주소"><button type="button" class="btn sm pri" data-a="copy" data-v="${h(url)}">${ic('copy')}복사</button></div></label>`);
+}
 async function signIn() {
+  if (inApp()) { inAppWarn(); return; }
   if (!C.auth) { if (!fbConfig()) { setupModal(); return; } toast('연결 준비 중이에요. 잠시 뒤 다시 눌러주세요'); cloudBoot(); return; }
   const p = new C.au.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
   try { await C.au.signInWithPopup(C.auth, p); }
@@ -853,7 +859,7 @@ function accountModal() {
   let sync;
   if (!cfg) sync = `<p style="margin:0">지금은 이 브라우저에만 저장돼요. Firebase를 연결하면 폰·PC 어디서나 같은 서랍을 열고, 동행자와 함께 고칠 수 있어요.</p><div class="foot2" style="justify-content:flex-start"><button class="btn pri" data-a="setup">${ic('cloud')}동기화 설정하기</button></div>`;
   else if (C.state === 'loading' || (!C.auth && C.state !== 'err')) sync = '<p style="margin:0">연결하는 중…</p>';
-  else if (!C.user) sync = `${C.state === 'err' ? `<p style="margin:0;color:var(--warn)">${h(C.err)}</p>` : ''}<p style="margin:0">구글로 로그인하면 이 브라우저의 여행을 클라우드에 올리고, 다른 기기와 실시간으로 맞춰요.</p><div class="foot2" style="justify-content:flex-start"><button class="btn pri" data-a="signin">${ic('user')}구글로 로그인</button><button class="btn ghost sm" data-a="setup">설정 보기</button></div>`;
+  else if (!C.user) sync = `${inApp() ? '<p style="margin:0;color:var(--warn)">카카오톡 같은 앱 안의 브라우저에서는 구글 로그인이 막혀요. 사파리나 크롬으로 열어주세요.</p>' : ''}${C.state === 'err' ? `<p style="margin:0;color:var(--warn)">${h(C.err)}</p>` : ''}<p style="margin:0">구글로 로그인하면 이 브라우저의 여행을 클라우드에 올리고, 다른 기기와 실시간으로 맞춰요.</p><div class="foot2" style="justify-content:flex-start"><button class="btn pri" data-a="signin">${ic('user')}구글로 로그인</button><button class="btn ghost sm" data-a="setup">설정 보기</button></div>`;
   else sync = `<div class="mrow">${avatar(myInfo())}<div style="flex:1"><b>${h(myInfo().n)}</b><div class="muted" style="font-size:13px">${h(C.user.email || '')}</div></div><button class="btn sm ghost" data-a="signout">${ic('out')}로그아웃</button></div><div class="locbox" style="gap:8px;font-size:14px"><span>${C.state === 'err' ? `<b style="color:var(--warn)">${h(C.err)}</b>` : `<b>클라우드 여행 ${cloud}개</b> · 실시간으로 맞추는 중`}</span>${local ? `<span>이 브라우저에만 있는 여행 <b>${local}</b>개</span><button class="btn sm pri" data-a="upAll" style="align-self:flex-start">${ic('cloud')}${local}개 모두 올리기</button>` : ''}</div>${C.src === 'local' ? `<label>다른 기기 연결 링크<span class="hint">폰에서 이 링크를 한 번 열고 같은 구글 계정으로 로그인하면 돼요</span><div class="quick"><input value="${h(setupLink())}" readonly aria-label="다른 기기 연결 링크"><button type="button" class="btn sm" data-a="copy" data-v="${h(setupLink())}">${ic('copy')}복사</button></div></label>` : '<span class="hint">다른 기기에서도 이 사이트를 열고 같은 구글 계정으로 로그인하면 돼요.</span>'}`;
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone, ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const inst = standalone ? '<p style="margin:0">지금 앱으로 쓰고 있어요 ✦ 인터넷이 약해도 한 번 열어본 일정·예약·준비물은 열려요.</p>' : C.bip ? `<p style="margin:0">홈 화면에 아이콘을 두고 앱처럼 열 수 있어요. 해외에서 데이터가 약해도 일정·예약·준비물을 볼 수 있어요.</p><div class="foot2" style="justify-content:flex-start"><button class="btn pri" data-a="install">${ic('phone')}앱으로 설치</button></div>` : ios ? '<p style="margin:0">사파리 아래쪽 <b>공유 버튼</b> → <b>홈 화면에 추가</b>를 누르면 앱처럼 쓸 수 있어요. 한 번 열어본 일정·예약·준비물은 오프라인에서도 보여요.</p>' : '<p style="margin:0">브라우저 메뉴(⋮)에서 <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 누르면 앱처럼 쓸 수 있어요. 한 번 열어본 내용은 오프라인에서도 보여요.</p>';
