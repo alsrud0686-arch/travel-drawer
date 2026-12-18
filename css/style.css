@@ -40,6 +40,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.6}
 .chip{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:4px;background:var(--card);font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:transform .25s var(--spring),background .2s}
 .chip:hover{transform:translateY(-2px)}
 .chip[aria-pressed=true]{background:var(--lav);border-color:var(--lav2)}
+.btn,.chip,.ib,.pill,.tabs button,.crumbs button,.seg button{flex-shrink:0}
 .chip small{font-weight:500;color:var(--mute);font-size:13px}
 
 /* progress */
@@ -195,8 +196,8 @@ textarea{min-height:120px;resize:vertical;line-height:1.6}
 .srch{position:relative}.srch>svg{position:absolute;left:12px;top:13px;color:var(--mute)}.srch input{padding-left:38px}
 .quick{display:flex;gap:6px}
 .quick input{flex:1}
-.cats{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
-.cats .chip{min-height:36px;padding:0 10px;font-size:13px}
+.cats{display:flex;gap:6px;flex-wrap:wrap}
+.cats .chip{min-height:34px;padding:0 11px;font-size:13px}
 .items{overflow:auto;flex:1}
 .it{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;padding:14px 16px;border:0;border-bottom:1px solid var(--line);background:none;width:100%;text-align:left;transition:background .25s,padding .3s var(--out);animation:fadeUp .45s var(--out) both;animation-delay:calc(min(var(--i,0),12)*30ms)}
 .it:hover{padding-left:20px}
