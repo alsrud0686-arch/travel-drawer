@@ -9,7 +9,7 @@
  --spring:cubic-bezier(.34,1.56,.64,1);--out:cubic-bezier(.16,1,.3,1);
 }
 *{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth;scroll-padding-top:130px}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:130px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 h1,h2,h3,h4{margin:0;line-height:1.15}
 a{color:inherit}
@@ -40,7 +40,8 @@ textarea{min-height:120px;resize:vertical;line-height:1.6}
 .chip{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:4px;background:var(--card);font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:transform .25s var(--spring),background .2s}
 .chip:hover{transform:translateY(-2px)}
 .chip[aria-pressed=true]{background:var(--lav);border-color:var(--lav2)}
-.btn,.chip,.ib,.pill,.tabs button,.crumbs button,.seg button{flex-shrink:0}
+.btn,.chip,.ib,.pill,.tabs button,.crumbs button,.seg button{flex:0 0 auto;min-width:-webkit-max-content;min-width:max-content;max-width:none;overflow:visible}
+.chip{height:auto;line-height:1.25;padding-top:6px;padding-bottom:6px;box-sizing:border-box}
 .chip small{font-weight:500;color:var(--mute);font-size:13px}
 
 /* progress */
