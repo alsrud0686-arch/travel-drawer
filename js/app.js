@@ -1490,7 +1490,11 @@ async function pasteLink() {
 
 /* ── 공개 보기: 누구나 보고, 고치기는 초대받은 사람만 ── */
 const RO_OK = new Set(['fitDay', 'fitWho', 'nextPhoto', 'bkType', 'go', 'newTrip', 'open', 'tab', 'ast', 'ay', 'day', 'cat', 'sel', 'desel', 'toggleRoute', 'rday', 'mode', 'roadCalc', 'tday', 'locate', 'copy', 'copyRules', 'account', 'setup', 'signin', 'signout', 'upAll', 'install', 'export', 'import', 'mapSettings', 'openToday', 'share', 'copyPub', 'pubAll']);
-const pubCopy = t => { const o = strip(t); delete o.booking; delete o.budget; o.link = ''; (o.places || []).forEach(p => { delete p.link; }); o.bookings = (o.bookings || []).map(b => ({ id: b.id, type: b.type, title: b.title, date: b.date || '', time: b.time || '', end: b.end || '', endTime: b.endTime || '', where: b.where || '', f: Object.fromEntries(Object.entries(b.f || {}).filter(([k]) => ['airline', 'flight', 'number', 'mode', 'from', 'to', 'company', 'car', 'room'].includes(k))) })); o.photos = []; o.cover = ''; return o; };
+const pubCopy = t => { const o = strip(t); delete o.booking; delete o.budget; o.link = ''; (o.places || []).forEach(p => { delete p.link; }); o.bookings = (o.bookings || []).map(b => ({ id: b.id, type: b.type, title: b.title, date: b.date || '', time: b.time || '', end: b.end || '', endTime: b.endTime || '', where: b.where || '', f: Object.fromEntries(Object.entries(b.f || {}).filter(([k]) => ['airline', 'flight', 'number', 'mode', 'from', 'to', 'company', 'car', 'room'].includes(k))) })); o.photos = []; o.cover = '';
+  // 예약에서 온 일정 메모(예약번호·좌석)는 빼고, 직접 적은 글에 예약번호가 있어도 가려요
+  const codes = (t.bookings || []).map(b => String(b.code || '').trim()).filter(c => c.length >= 4), hide = v => typeof v === 'string' ? codes.reduce((x, c) => x.split(c).join('(비공개)'), v) : v;
+  (o.plan || []).forEach(x => { if (x.bk) x.memo = ''; x.memo = hide(x.memo); x.title = hide(x.title); }); (o.places || []).forEach(p => { p.memo = hide(p.memo); }); (o.pack || []).forEach(p => { p.text = hide(p.text); }); o.note = hide(o.note); for (const d in o.diary || {}) o.diary[d] = hide(o.diary[d]);
+  return o; };
 const pubLink = t => `${location.origin}${location.pathname}#t=${t.id}`;
 function startPub() {
   if (C.unpub || !C.db) return; const { fs } = C;
