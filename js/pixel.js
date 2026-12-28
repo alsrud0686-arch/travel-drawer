@@ -1,0 +1,196 @@
+/* 여행서랍 픽셀 코디: 캐릭터 그리기 + 옷 사진에서 색·무늬 읽기 (사진은 이 기기 안에서만 처리하고 저장하지 않아요) */
+window.TDPix = (() => {
+'use strict';
+const PAL = { cream: ['크림', '#f3ead7'], lav: ['라벤더', '#b99ce6'], lime: ['라임', '#c9d66a'], sky: ['하늘', '#9ccbd9'], denim: ['데님', '#6f8fb8'], cherry: ['체리', '#c8463d'], mustard: ['머스타드', '#d9a441'], char: ['차콜', '#3b3a40'], brown: ['브라운', '#8a5a3c'], white: ['화이트', '#f4f1ea'], ice: ['아이스블루', '#bcd6ee'], gray: ['그레이', '#9a979f'], black: ['블랙', '#2a282f'] };
+const SLOTS = [['hat', '모자'], ['scarf', '목도리'], ['outer', '아우터'], ['top', '상의'], ['bottom', '하의'], ['shoes', '신발'], ['bag', '가방']];
+const STY = {
+  hat: [['none', '없음'], ['beanie', '비니'], ['bucket', '버킷햇'], ['muff', '귀마개']],
+  scarf: [['none', '없음'], ['scarf', '목도리']],
+  outer: [['none', '없음'], ['longpad', '롱패딩'], ['coat', '코트'], ['shortpad', '숏패딩'], ['wind', '바람막이']],
+  top: [['knit', '니트'], ['cardi', '카라 가디건'], ['hood', '후드'], ['shirt', '셔츠'], ['tee', '티셔츠']],
+  bottom: [['wide', '와이드팬츠'], ['cargo', '카고팬츠'], ['jeans', '청바지'], ['skirt', '플리츠 스커트'], ['ruffle', '캉캉 스커트']],
+  shoes: [['boots', '부츠'], ['sneak', '운동화'], ['fur', '털부츠'], ['longfur', '롱 털부츠'], ['loafer', '퍼 로퍼']],
+  bag: [['none', '없음'], ['furbag', '퍼 백'], ['cross', '크로스백'], ['moon', '하프문백']]
+};
+const styName = (slot, k) => (STY[slot].find((x) => x[0] === k) || STY[slot][0])[1];
+const hx = (n) => '#' + n.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+const okHex = (h) => typeof h === 'string' && /^#[0-9a-f]{6}$/i.test(h);
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const dk = (h, a) => hx(rgb(h).map((v) => v * (1 - a)));
+const lt = (h, a) => hx(rgb(h).map((v) => v + (255 - v) * a));
+const W = 24, H = 36, WH = '#fffdf8';
+/* 옷에 무늬(pat)나 사진 픽셀(tx)을 입혀요 */
+function skin2(G, k, it, base) {
+  const tx = it.tx, ok = tx && Array.isArray(tx.p) && tx.p.every(okHex) && tx.w > 0 && tx.h > 0 && typeof tx.d === 'string' && tx.d.length === tx.w * tx.h;
+  if (!ok && !it.pat) return;
+  let x0 = W, x1 = 0, y0 = H, y1 = 0; const cells = [];
+  G.forEach((r, y) => r.forEach((q, x) => { if (q && q.k === k) { cells.push([x, y]); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }));
+  const c2 = okHex(it.c2) ? it.c2 : dk(base, .3);
+  for (const [x, y] of cells) {
+    if (ok) { const u = Math.min(tx.w - 1, Math.floor((x - x0 + .5) / (x1 - x0 + 1) * tx.w)), v = Math.min(tx.h - 1, Math.floor((y - y0 + .5) / (y1 - y0 + 1) * tx.h)); G[y][x] = { c: tx.p[+tx.d[v * tx.w + u]] || base, k }; }
+    else if (it.pat === 'stripe') { if (y % 2 === 0) G[y][x] = { c: c2, k }; }
+    else if (it.pat === 'vstripe') { if (x % 2 === 0) G[y][x] = { c: c2, k }; }
+    else if (it.pat === 'check') { if (((x >> 1) + (y >> 1)) % 2) G[y][x] = { c: c2, k }; }
+    else if (it.pat === 'plain' && it.s === 'knit' && (x === 11 || x === 12) && y > 15 && y < 24) G[y][x] = { c: base, k };
+  }
+}
+function grid(who, o, only) {
+  const G = Array.from({ length: H }, () => new Array(W).fill(null));
+  const P = (x, y, c, k) => { if (x >= 0 && x < W && y >= 0 && y < H) G[y][x] = { c, k }; };
+  const R = (x0, y0, x1, y1, c, k) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) P(x, y, c, k); };
+  const col = (slot) => okHex(o[slot].hex) ? o[slot].hex : (PAL[o[slot].c] || PAL.gray)[1];
+  const SK = '#f6d7bf', HR = who === 'm' ? '#33262a' : '#1d2131';
+  if (who === 'm') { for (let y = 6; y <= 23; y++) { const a = y < 12 ? 6 : y < 18 ? 5 : 4, b = 23 - a; R(a, y, b, y, HR, 'hair'); for (let x = a; x <= b; x++) if ((x * 2 + y) % 5 === 0) P(x, y, dk(HR, .25), 'hair'); } for (let x = 4; x <= 19; x += 2) G[23][x] = null; }
+  R(8, 6, 15, 13, SK, 'skin'); G[13][8] = null; G[13][15] = null; R(11, 14, 12, 14, SK, 'skin');
+  R(9, 29, 10, 32, SK, 'skin'); R(13, 29, 14, 32, SK, 'skin');
+  if (who === 'm') { R(9, 3, 14, 3, HR, 'hair'); R(8, 4, 15, 4, HR, 'hair'); R(7, 5, 16, 6, HR, 'hair'); R(6, 5, 6, 8, HR, 'hair'); R(17, 5, 17, 8, HR, 'hair'); P(10, 4, lt(HR, .4), 'hair'); P(11, 4, lt(HR, .4), 'hair'); P(12, 5, lt(HR, .25), 'hair'); }
+  else { R(10, 2, 13, 2, HR, 'hair'); R(8, 3, 15, 3, HR, 'hair'); R(7, 4, 16, 6, HR, 'hair'); [[10, 3], [11, 3], [9, 4], [10, 4], [8, 5]].forEach(([x, y]) => P(x, y, lt(HR, .2), 'hair')); [[12, 5], [12, 6], [14, 6], [9, 6]].forEach(([x, y]) => P(x, y, dk(HR, .22), 'hair')); }
+  if (who === 'm') { R(8, 7, 15, 7, HR, 'hair'); P(10, 7, lt(HR, .28), 'hair'); P(13, 7, lt(HR, .28), 'hair'); [8, 9, 14, 15].forEach((x) => P(x, 8, HR, 'hair')); }
+  else { R(7, 7, 16, 7, HR, 'hair'); [7, 8, 9, 11, 12, 14, 15, 16].forEach((x) => P(x, 8, HR, 'hair')); P(10, 8, SK, 'skin'); P(13, 8, SK, 'skin'); [9, 12, 14].forEach((x) => P(x, 7, lt(HR, .16), 'hair')); P(7, 9, HR, 'hair'); P(16, 9, HR, 'hair'); [10, 11].forEach((y) => { P(7, y, SK, 'skin'); P(16, y, SK, 'skin'); }); }
+  const EY = '#2a2230';
+  [[10, 9], [10, 10], [13, 9], [13, 10]].forEach(([x, y]) => P(x, y, EY, 'face'));
+  if (who === 'm') { P(9, 9, EY, 'face'); P(14, 9, EY, 'face'); }
+  P(9, 11, '#f4a2b0', 'face'); P(14, 11, '#f4a2b0', 'face'); P(11, 12, '#c45a6c', 'face'); P(12, 12, '#c45a6c', 'face');
+  const arm = (x0, x1, y0, y1, c, k, inner) => { R(x0, y0, x1, y1, c, k); for (let y = y0; y <= y1; y++) P(inner, y, dk(c, .16), k); };
+  const t = o.top.s, tc = col('top');
+  R(7, 15, 16, 24, tc, 'top'); arm(5, 6, 16, 24, tc, 'top', 6); arm(17, 18, 16, 24, tc, 'top', 17); P(6, 15, tc, 'top'); P(17, 15, tc, 'top');
+  if (t === 'knit') { R(10, 14, 13, 14, tc, 'top'); for (let x = 7; x <= 16; x += 2) P(x, 24, dk(tc, .22), 'top'); R(5, 24, 6, 24, dk(tc, .22), 'top'); R(17, 24, 18, 24, dk(tc, .22), 'top'); for (let y = 16; y <= 23; y++) { P(11, y, y % 2 ? lt(tc, .25) : dk(tc, .12), 'top'); P(12, y, y % 2 ? dk(tc, .12) : lt(tc, .25), 'top'); } }
+  if (t === 'hood') { R(8, 14, 10, 15, dk(tc, .15), 'top'); R(13, 14, 15, 15, dk(tc, .15), 'top'); [[10, 16], [10, 17], [13, 16], [13, 17]].forEach(([x, y]) => P(x, y, WH, 'top')); R(9, 20, 14, 22, dk(tc, .1), 'top'); R(9, 20, 14, 20, dk(tc, .22), 'top'); }
+  if (t === 'cardi') { for (let y = 15; y <= 24; y++) for (let x = 7; x <= 16; x++) if ((x + y) % 4 === 0) P(x, y, lt(tc, .07), 'top'); [[8, 15], [9, 15], [10, 16], [15, 15], [14, 15], [13, 16]].forEach(([x, y]) => P(x, y, lt(tc, .28), 'top')); for (let y = 16; y <= 24; y++) P(11, y, dk(tc, .16), 'top'); [17, 19, 21, 23].forEach((y) => P(12, y, dk(tc, .5), 'top')); for (let x = 7; x <= 16; x += 2) P(x, 24, dk(tc, .2), 'top'); R(5, 24, 6, 24, dk(tc, .2), 'top'); R(17, 24, 18, 24, dk(tc, .2), 'top'); }
+  if (t === 'tee') { R(10, 15, 13, 15, dk(tc, .25), 'top'); P(10, 18, WH, 'top'); P(12, 18, WH, 'top'); P(13, 18, WH, 'top'); R(5, 20, 6, 24, SK, 'skin'); R(17, 20, 18, 24, SK, 'skin'); }
+  if (t === 'shirt') { [[9, 15], [10, 15], [13, 15], [14, 15], [10, 16], [13, 16]].forEach(([x, y]) => P(x, y, WH, 'top')); for (let y = 15; y <= 24; y++) P(12, y, dk(tc, .15), 'top'); P(11, 18, WH, 'top'); P(11, 21, WH, 'top'); }
+  skin2(G, 'top', o.top, tc);
+  const bt = o.bottom.s, bc = col('bottom');
+  if (bt === 'wide') { R(7, 25, 11, 32, bc, 'bot'); R(12, 25, 16, 32, bc, 'bot'); R(7, 25, 16, 25, dk(bc, .18), 'bot'); for (let y = 28; y <= 32; y++) { P(11, y, dk(bc, .28), 'bot'); P(12, y, dk(bc, .12), 'bot'); } for (let y = 27; y <= 31; y++) { P(9, y, lt(bc, .12), 'bot'); P(14, y, lt(bc, .12), 'bot'); } }
+  if (bt === 'jeans') { R(8, 25, 15, 27, bc, 'bot'); R(8, 28, 10, 32, bc, 'bot'); R(13, 28, 15, 32, bc, 'bot'); R(8, 25, 15, 25, dk(bc, .22), 'bot'); for (let y = 27; y <= 31; y += 2) { P(8, y, '#e3a35b', 'bot'); P(15, y, '#e3a35b', 'bot'); } P(11, 27, dk(bc, .25), 'bot'); P(12, 27, dk(bc, .25), 'bot'); R(8, 32, 10, 32, lt(bc, .3), 'bot'); R(13, 32, 15, 32, lt(bc, .3), 'bot'); }
+  if (bt === 'cargo') { R(7, 25, 11, 31, bc, 'bot'); R(12, 25, 16, 31, bc, 'bot'); R(6, 32, 11, 32, bc, 'bot'); R(12, 32, 17, 32, bc, 'bot'); R(7, 25, 16, 25, dk(bc, .18), 'bot'); for (let y = 28; y <= 32; y++) { P(11, y, dk(bc, .28), 'bot'); P(12, y, dk(bc, .12), 'bot'); } R(7, 27, 8, 28, dk(bc, .14), 'bot'); R(15, 27, 16, 28, dk(bc, .14), 'bot'); R(8, 30, 10, 30, dk(bc, .16), 'bot'); R(13, 30, 15, 30, dk(bc, .16), 'bot'); }
+  if (bt === 'ruffle') { R(8, 25, 15, 26, bc, 'bot'); R(7, 27, 16, 27, lt(bc, .18), 'bot'); R(7, 28, 16, 28, bc, 'bot'); R(6, 29, 17, 29, lt(bc, .18), 'bot'); for (let x = 6; x <= 17; x += 2) { P(x, 29, bc, 'bot'); if (x >= 7 && x <= 16) P(x + 1, 27, bc, 'bot'); } R(8, 25, 15, 25, dk(bc, .2), 'bot'); }
+  if (bt === 'skirt') { R(8, 25, 15, 26, bc, 'bot'); R(7, 27, 16, 27, bc, 'bot'); R(6, 28, 17, 28, bc, 'bot'); R(8, 25, 15, 25, dk(bc, .18), 'bot'); [9, 12, 14].forEach((x) => { for (let y = 26; y <= 28; y++) P(x, y, dk(bc, .15), 'bot'); }); R(6, 28, 17, 28, lt(bc, .14), 'bot'); R(9, 29, 10, 32, '#2f2d35', 'leg'); R(13, 29, 14, 32, '#2f2d35', 'leg'); P(9, 29, '#45424d', 'leg'); P(13, 29, '#45424d', 'leg'); }
+  skin2(G, 'bot', o.bottom, bc);
+  const ot = o.outer.s;
+  if (ot !== 'none') {
+    const oc = col('outer');
+    if (ot === 'longpad' || ot === 'shortpad') {
+      const yb = ot === 'longpad' ? 29 : 23;
+      R(6, 15, 17, yb, oc, 'out'); arm(4, 6, 16, 24, oc, 'out', 6); arm(17, 19, 16, 24, oc, 'out', 17); R(8, 14, 15, 15, oc, 'out');
+      for (let y = 18; y < yb; y += 3) R(7, y, 16, y, dk(oc, .16), 'out');
+      [19, 22].forEach((y) => { R(4, y, 5, y, dk(oc, .16), 'out'); R(18, y, 19, y, dk(oc, .16), 'out'); });
+      for (let y = 15; y <= yb; y++) P(11, y, dk(oc, .28), 'out'); P(11, 17, '#c9c9d0', 'out');
+      R(6, yb, 17, yb, dk(oc, .22), 'out'); R(4, 24, 6, 24, dk(oc, .22), 'out'); R(17, 24, 19, 24, dk(oc, .22), 'out');
+    } else if (ot === 'wind') {
+      R(7, 15, 16, 25, oc, 'out'); arm(5, 6, 16, 24, oc, 'out', 6); arm(17, 18, 16, 24, oc, 'out', 17); P(6, 15, oc, 'out'); P(17, 15, oc, 'out');
+      R(7, 13, 9, 15, dk(oc, .08), 'out'); R(14, 13, 16, 15, dk(oc, .08), 'out'); R(10, 14, 13, 14, oc, 'out');
+      for (let y = 14; y <= 25; y++) P(11, y, dk(oc, .4), 'out'); P(11, 16, lt(oc, .45), 'out');
+      for (let y = 17; y <= 23; y++) P(8, y, lt(oc, .12), 'out'); R(7, 21, 16, 21, dk(oc, .12), 'out');
+      P(14, 18, WH, 'out'); P(15, 18, WH, 'out'); R(7, 25, 16, 25, dk(oc, .22), 'out'); R(5, 24, 6, 24, dk(oc, .25), 'out'); R(17, 24, 18, 24, dk(oc, .25), 'out');
+    } else {
+      const open = { 15: [9, 14], 16: [10, 13], 17: [10, 13], 18: [11, 12], 19: [11, 12] };
+      for (let y = 15; y <= 27; y++) { const x0 = y >= 25 ? 6 : 7, x1 = y >= 25 ? 17 : 16; for (let x = x0; x <= x1; x++) { if (open[y] && x >= open[y][0] && x <= open[y][1]) continue; P(x, y, oc, 'out'); } }
+      arm(5, 6, 16, 24, oc, 'out', 6); arm(17, 18, 16, 24, oc, 'out', 17); P(6, 15, oc, 'out'); P(17, 15, oc, 'out');
+      [[8, 15], [9, 16], [9, 17], [10, 18], [10, 19], [15, 15], [14, 16], [14, 17], [13, 18], [13, 19]].forEach(([x, y]) => P(x, y, lt(oc, .22), 'out'));
+      [[10, 21], [13, 21], [10, 24], [13, 24]].forEach(([x, y]) => P(x, y, dk(oc, .45), 'out'));
+      R(7, 23, 8, 23, dk(oc, .2), 'out'); R(15, 23, 16, 23, dk(oc, .2), 'out'); R(6, 27, 17, 27, dk(oc, .12), 'out'); R(5, 24, 6, 24, dk(oc, .2), 'out'); R(17, 24, 18, 24, dk(oc, .2), 'out');
+    }
+  }
+  if (ot !== 'none') skin2(G, 'out', o.outer, col('outer'));
+  if (t === 'hood' && ot !== 'none') { const hd = dk(tc, .08); R(7, 13, 9, 15, hd, 'top'); R(14, 13, 16, 15, hd, 'top'); P(8, 13, dk(tc, .2), 'top'); P(15, 13, dk(tc, .2), 'top'); P(10, 16, WH, 'top'); P(13, 16, WH, 'top'); }
+  if (who === 'm') { const OFF = [0, -1, -1, 0, 1, 1]; for (let y = 8; y <= 23; y++) { let o2 = OFF[(y - 8) % 6]; if (y < 14) o2 = Math.min(o2, 0); const wd = y >= 22 ? 1 : 2; R(5 + o2, y, 5 + o2 + wd, y, HR, 'hair'); R(18 - o2 - wd, y, 18 - o2, y, HR, 'hair'); if ((y - 8) % 6 === 2 || (y - 8) % 6 === 5) { P(6 + o2, y, lt(HR, .28), 'hair'); P(17 - o2, y, lt(HR, .28), 'hair'); } } P(3, 23, HR, 'hair'); P(20, 23, HR, 'hair'); }
+  if (o.scarf.s === 'scarf') { const sc = col('scarf'); R(8, 14, 15, 15, sc, 'scarf'); R(8, 15, 15, 15, lt(sc, .3), 'scarf'); R(13, 16, 14, 20, sc, 'scarf'); P(13, 18, lt(sc, .3), 'scarf'); P(14, 18, lt(sc, .3), 'scarf'); P(13, 21, dk(sc, .15), 'scarf'); }
+  const st = o.shoes.s, shc = col('shoes');
+  const feet = (fn) => { fn(7, 10, 6); fn(13, 16, 17); };
+  if (st === 'boots') feet((a, b, toe) => { R(a, 30, b, 33, shc, 'shoe'); R(a, 30, b, 30, dk(shc, .15), 'shoe'); P(toe, 33, shc, 'shoe'); R(Math.min(a, toe), 34, Math.max(b, toe), 34, dk(shc, .45), 'shoe'); });
+  if (st === 'sneak') feet((a, b, toe) => { R(a, 33, b, 33, shc, 'shoe'); P(toe, 33, shc, 'shoe'); R(Math.min(a, toe), 34, Math.max(b, toe), 34, WH, 'shoe'); P(a + 2, 33, WH, 'shoe'); });
+  if (st === 'fur') feet((a, b, toe) => { R(a, 31, b, 33, shc, 'shoe'); R(Math.min(a, toe), 29, Math.max(b, toe), 30, '#f6efe2', 'shoe'); for (let x = Math.min(a, toe); x <= Math.max(b, toe); x += 2) P(x, 30, '#e2d6c2', 'shoe'); R(a, 34, b, 34, dk(shc, .35), 'shoe'); });
+  if (st === 'longfur') [[6, 10], [13, 17]].forEach(([a, b]) => { R(a, 30, b, 33, shc, 'shoe'); R(a, 30, b, 30, lt(shc, .35), 'shoe'); for (let y = 31; y <= 33; y++) for (let x = a; x <= b; x++) if ((x + y * 2) % 3 === 0) P(x, y, dk(shc, .09), 'shoe'); P(a, 33, dk(shc, .06), 'shoe'); R(a, 34, b, 34, dk(shc, .3), 'shoe'); });
+  if (st === 'loafer') { const sk = '#2f2d35', fur = '#f4f1ea';
+    if (bt === 'skirt' || bt === 'ruffle') { R(9, 31, 10, 32, sk, 'leg'); R(13, 31, 14, 32, sk, 'leg'); P(10, 31, '#4a4752', 'leg'); P(13, 31, '#4a4752', 'leg'); }
+    R(8, 32, 11, 32, fur, 'shoe'); R(12, 32, 15, 32, fur, 'shoe'); R(7, 33, 11, 33, shc, 'shoe'); R(12, 33, 16, 33, shc, 'shoe'); P(9, 33, '#d9b45a', 'shoe'); P(14, 33, '#d9b45a', 'shoe'); R(6, 34, 11, 34, dk(shc, .35), 'shoe'); R(12, 34, 17, 34, dk(shc, .35), 'shoe'); }
+  R(5, 25, 6, 25, SK, 'skin'); R(17, 25, 18, 25, SK, 'skin');
+  if (o.bag && o.bag.s !== 'none') { const gc = col('bag');
+    if (o.bag.s === 'furbag') { R(19, 22, 21, 22, gc, 'bag'); R(18, 23, 22, 26, gc, 'bag'); R(19, 27, 21, 27, gc, 'bag'); [[19, 24], [21, 25], [20, 26], [22, 24]].forEach(([x, y]) => P(x, y, dk(gc, .1), 'bag')); P(19, 23, lt(gc, .4), 'bag'); for (let y = 15; y <= 21; y++) P(18, y, dk(gc, .35), 'bag'); }
+    if (o.bag.s === 'moon') { for (let i = 0; i <= 7; i++) P(16 - i, 15 + i, dk(gc, .15), 'bag'); R(5, 22, 8, 22, gc, 'bag'); R(4, 23, 9, 24, gc, 'bag'); R(5, 25, 8, 25, gc, 'bag'); P(5, 23, lt(gc, .5), 'bag'); P(6, 23, lt(gc, .35), 'bag'); P(8, 24, lt(gc, .2), 'bag'); }
+    if (o.bag.s === 'cross') { for (let i = 0; i <= 8; i++) P(8 + i, 15 + i, dk(gc, .35), 'bag'); R(15, 24, 19, 27, gc, 'bag'); R(15, 24, 19, 25, dk(gc, .12), 'bag'); P(17, 26, '#e3b25b', 'bag'); } }
+  const ht = o.hat.s;
+  if (ht !== 'none') {
+    const hc = col('hat');
+    if (ht === 'beanie') { R(9, 1, 14, 1, hc, 'hat'); R(8, 2, 15, 2, hc, 'hat'); R(7, 3, 16, 4, hc, 'hat'); R(7, 5, 16, 6, dk(hc, .12), 'hat'); for (let x = 7; x <= 16; x += 2) { P(x, 5, dk(hc, .25), 'hat'); P(x, 6, dk(hc, .25), 'hat'); } R(11, 0, 12, 0, lt(hc, .35), 'hat'); P(10, 2, lt(hc, .3), 'hat'); }
+    if (ht === 'bucket') { R(9, 2, 14, 2, hc, 'hat'); R(8, 3, 15, 5, hc, 'hat'); R(8, 5, 15, 5, dk(hc, .22), 'hat'); R(5, 6, 18, 6, hc, 'hat'); R(5, 7, 7, 7, dk(hc, .15), 'hat'); R(16, 7, 18, 7, dk(hc, .15), 'hat'); P(10, 3, lt(hc, .3), 'hat'); }
+    if (ht === 'muff') { const bd = dk(hc, .35); R(9, 2, 14, 2, bd, 'hat'); P(8, 3, bd, 'hat'); P(15, 3, bd, 'hat'); R(7, 4, 7, 7, bd, 'hat'); R(16, 4, 16, 7, bd, 'hat'); [[4, 7], [16, 19]].forEach(([a, b]) => { R(a + 1, 7, b - 1, 7, hc, 'hat'); R(a, 8, b, 10, hc, 'hat'); R(a + 1, 11, b - 1, 11, hc, 'hat'); P(a + 1, 8, lt(hc, .45), 'hat'); P(a + 1, 10, dk(hc, .08), 'hat'); P(b - 1, 9, dk(hc, .08), 'hat'); P(a + 2, 11, dk(hc, .1), 'hat'); }); }
+  }
+  if (only) for (const row of G) for (let x = 0; x < W; x++) if (row[x] && row[x].k !== only) row[x] = null;
+  if (who === 's') { G.splice(32, 0, G[30].map((p) => p && { ...p }), G[31].map((p) => p && { ...p })); } else { G.unshift(new Array(W).fill(null), new Array(W).fill(null)); }
+  const SH = { top: 1, bot: 1, out: 1, scarf: 1, hat: 1, shoe: 1, hair: 1, bag: 1 };
+  const S = G.map((row, y) => row.map((p, x) => { if (!p || !SH[p.k]) return p; if (x + 1 >= W || !G[y][x + 1]) return { c: dk(p.c, .14), k: p.k }; if (x === 0 || !G[y][x - 1]) return { c: lt(p.c, .12), k: p.k }; return p; }));
+  const F = S.map((row, y) => row.map((p, x) => { if (p) return p; const n = [[x, y + 1], [x - 1, y], [x + 1, y], [x, y - 1]].map(([a, b]) => (S[b] && S[b][a]) || null).find(Boolean); return n ? { c: dk(n.c, .55), k: 'line' } : null; }));
+  return F;
+}
+const cache = new Map();
+/* 같은 색끼리 묶은 SVG. only 를 주면 그 옷만 잘라 그려요 */
+function svg(who, o, only, label) {
+  const key = who + '|' + (only || '') + '|' + JSON.stringify(o); let r = cache.get(key);
+  if (!r) {
+    const F = grid(who, o, only), by = new Map(); let x0 = W, x1 = 0, y0 = 99, y1 = 0;
+    F.forEach((row, y) => { let x = 0; while (x < W) { const p = row[x]; if (!p) { x++; continue; } let w = 1; while (x + w < W && row[x + w] && row[x + w].c === p.c) w++; by.set(p.c, (by.get(p.c) || '') + `M${x} ${y}h${w}v1h-${w}z`); x0 = Math.min(x0, x); x1 = Math.max(x1, x + w); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); x += w; } });
+    const vb = only ? (() => { const s = Math.max(x1 - x0, y1 - y0, 6); return `${(x0 + x1 - s) / 2} ${(y0 + y1 - s) / 2} ${s} ${s}`; })() : '0 0 24 38';
+    r = { vb, d: [...by].map(([c, d]) => `<path fill="${c}" d="${d}"/>`).join('') };
+    if (cache.size > 400) cache.clear(); cache.set(key, r);
+  }
+  return `<svg class="pxc" viewBox="${r.vb}" shape-rendering="crispEdges" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>${r.d}</svg>`;
+}
+
+/* ── 색 ── */
+const lab = (r, g, b) => { const f = (v) => { v /= 255; return v > .04045 ? ((v + .055) / 1.055) ** 2.4 : v / 12.92; }, q = (t) => t > .008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; const R = f(r), G = f(g), B = f(b), x = q((.4124 * R + .3576 * G + .1805 * B) / .95047), y = q(.2126 * R + .7152 * G + .0722 * B), z = q((.0193 * R + .1192 * G + .9505 * B) / 1.08883); return [116 * y - 16, 500 * (x - y), 200 * (y - z)]; };
+const NAMES = [['화이트', '#fbfbf9'], ['아이보리', '#f3ead7'], ['베이지', '#d9c4a0'], ['카멜', '#b98a55'], ['브라운', '#8a5a3c'], ['초콜릿', '#5a3d2e'], ['블랙', '#1c1b1f'], ['차콜', '#44434a'], ['그레이', '#8f8e94'], ['라이트그레이', '#c9c8cc'], ['네이비', '#232f52'], ['블루', '#2f62b8'], ['데님', '#6f8fb8'], ['하늘', '#a9cfe6'], ['민트', '#a6dccb'], ['그린', '#3f8a55'], ['카키', '#6b6b45'], ['다크그린', '#26453a'], ['라임', '#c9d66a'], ['옐로', '#f2d24b'], ['머스타드', '#d09a35'], ['오렌지', '#e8823a'], ['레드', '#c8352f'], ['버건디', '#6e1f2c'], ['핑크', '#f2b3c4'], ['핫핑크', '#e0508a'], ['라벤더', '#b99ce6'], ['퍼플', '#6b3f97']].map(([n, c]) => [n, lab(...rgb(c))]);
+const dE = (a, b, l = 1) => Math.hypot((a[0] - b[0]) * l, a[1] - b[1], a[2] - b[2]);
+const colorName = (c) => { const L = lab(...rgb(c)); return NAMES.reduce((m, x) => { const d = dE(L, x[1]); return d < m[1] ? [x[0], d] : m; }, ['', 1e9])[0]; };
+
+/* 옷 사진(RGBA)에서 배경을 빼고 색·무늬·16×16 픽셀 무늬를 뽑아요 */
+function analyze(px, w, h, cutBg = true) {
+  const n = w * h, L = new Array(n); for (let i = 0; i < n; i++) L[i] = lab(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]);
+  const fg = new Uint8Array(n).fill(1); for (let i = 0; i < n; i++) if (px[i * 4 + 3] < 128) fg[i] = 0;
+  let cut = false;
+  if (cutBg) {
+    const edge = []; for (let x = 0; x < w; x++) edge.push(x, (h - 1) * w + x); for (let y = 1; y < h - 1; y++) edge.push(y * w, y * w + w - 1);
+    // 가장자리에서 제일 흔한 색 = 배경
+    let best = null, bc = -1; for (let k = 0; k < edge.length; k += 3) { const c = L[edge[k]]; let m = 0; for (const e of edge) if (dE(L[e], c, .8) < 12) m++; if (m > bc) { bc = m; best = c; } }
+    const near = edge.map((e) => dE(L[e], best, .7)).filter((d) => d < 14).sort((a, b) => a - b), tol = Math.max(5, Math.min(14, (near[Math.floor(near.length * .9)] || 0) * 1.6 + 2));
+    const mark = new Uint8Array(n), st = edge.filter((e) => fg[e] && dE(L[e], best, .7) < tol); st.forEach((e) => mark[e] = 1);
+    while (st.length) { const i = st.pop(), x = i % w, y = (i / w) | 0; for (const [a, b] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) { if (a < 0 || b < 0 || a >= w || b >= h) continue; const j = b * w + a; if (!mark[j] && dE(L[j], best, .7) < tol && dE(L[j], L[i]) < 9) { mark[j] = 1; st.push(j); } } }
+    // 배경이랑 비슷한 색 줄무늬까지 지워졌으면 좁은 틈은 다시 옷으로 채워요
+    const gap = (len, at, max) => { let last = -1; for (let q = 0; q < len; q++) if (!mark[at(q)]) { if (last >= 0 && q - last > 1 && q - last <= max) for (let z = last + 1; z < q; z++) mark[at(z)] = 0; last = q; } };
+    for (let x = 0; x < w; x++) gap(h, (q) => q * w + x, h * .14); for (let y = 0; y < h; y++) gap(w, (q) => y * w + q, w * .1);
+    const left = n - mark.reduce((a, b) => a + b, 0);
+    if (left > n * .12 && left < n * .97) { for (let i = 0; i < n; i++) if (mark[i]) fg[i] = 0; cut = true; }
+  }
+  const ids = []; for (let i = 0; i < n; i++) if (fg[i]) ids.push(i); if (!ids.length) return null;
+  // 색 묶기 (밝기 차이는 주름·그림자일 때가 많아서 덜 봐요)
+  const LW = .6, cen = [L[ids[ids.length >> 1]].slice()];
+  while (cen.length < 5) { let far = -1, fd = 0; for (let q = 0; q < ids.length; q += 3) { const d = Math.min(...cen.map((c) => dE(L[ids[q]], c, LW))); if (d > fd) { fd = d; far = ids[q]; } } if (fd < 10) break; cen.push(L[far].slice()); }
+  const as = new Int8Array(n).fill(-1);
+  const assign = (cs) => { for (const i of ids) { let b = 0, bd = 1e9; cs.forEach((c, k) => { const d = dE(L[i], c, LW); if (d < bd) { bd = d; b = k; } }); as[i] = b; } };
+  const stat = (k) => { const s = [0, 0, 0, 0, 0, 0, 0]; for (const i of ids) if (as[i] === k) { s[0] += L[i][0]; s[1] += L[i][1]; s[2] += L[i][2]; s[3] += px[i * 4]; s[4] += px[i * 4 + 1]; s[5] += px[i * 4 + 2]; s[6]++; } return s; };
+  for (let it = 0; it < 8; it++) { assign(cen); cen.forEach((c, k) => { const s = stat(k); if (s[6]) for (let q = 0; q < 3; q++) c[q] = s[q] / s[6]; }); }
+  let cs = cen.map((c, k) => { const s = stat(k); return { c, n: s[6] }; }).filter((x) => x.n > ids.length * .04).sort((a, b) => b.n - a.n);
+  if (!cs.length) cs = [{ c: cen[0], n: 1 }];
+  const keep = []; for (const x of cs) if (!keep.some((y) => dE(x.c, y.c, LW) < 11)) keep.push(x);
+  const fin = keep.slice(0, 5).map((x) => x.c); assign(fin);
+  let pal = fin.map((c, k) => { const s = stat(k); return { k, n: s[6], hex: s[6] ? hx([s[3] / s[6], s[4] / s[6], s[5] / s[6]]) : '#888888' }; }).filter((x) => x.n).sort((a, b) => b.n - a.n);
+  const ord = new Map(pal.map((x, i) => [x.k, i])); const tot = ids.length; pal = pal.map((x) => ({ hex: x.hex, pct: Math.max(1, Math.round(x.n / tot * 100)) }));
+  let x0 = w, x1 = 0, y0 = h, y1 = 0; for (const i of ids) { const x = i % w, y = (i / w) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  // 무늬: 가운데에서 큰 두 색이 가로·세로로 얼마나 번갈아 나오는지
+  let pat = 'plain';
+  if (pal[1] && pal[1].pct >= 15) {
+    const ax = Math.round(x0 + (x1 - x0) * .28), bx = Math.round(x0 + (x1 - x0) * .72), ay = Math.round(y0 + (y1 - y0) * .2), by = Math.round(y0 + (y1 - y0) * .85);
+// 한 줄을 훑으며 색이 몇 번 바뀌는지 (2칸보다 짧은 건 잡티로 봐요), 그 중간값
+    const turns = (cells) => { let t = 0, cur = -1, run = 0, prev = -1; for (const i of cells) { if (!fg[i]) continue; const v = ord.get(as[i]); if (v === prev) run++; else { prev = v; run = 1; } if (run === 2 && v !== cur) { if (cur >= 0) t++; cur = v; } } return t; };
+    const mid = (a) => a.sort((x, y) => x - y)[a.length >> 1] || 0, rows = [], cols = [];
+    for (let y = ay; y <= by; y++) { const c = []; for (let x = ax; x <= bx; x++) c.push(y * w + x); rows.push(turns(c)); }
+    for (let x = ax; x <= bx; x++) { const c = []; for (let y = ay; y <= by; y++) c.push(y * w + x); cols.push(turns(c)); }
+    const r = mid(rows), c = mid(cols); pat = r >= 3 && c >= 3 ? 'check' : c >= 4 ? 'stripe' : r >= 4 ? 'vstripe' : 'plain';
+  }
+  // 사진 그대로: 옷 영역을 16×16 칸으로 나눠 칸마다 제일 많은 색
+  const N = 16; let d = ''; for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) { const cnt = [0, 0, 0, 0, 0]; const xa = Math.floor(x0 + (x1 - x0 + 1) * u / N), xb = Math.max(xa + 1, Math.floor(x0 + (x1 - x0 + 1) * (u + 1) / N)), ya = Math.floor(y0 + (y1 - y0 + 1) * v / N), yb = Math.max(ya + 1, Math.floor(y0 + (y1 - y0 + 1) * (v + 1) / N)); for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) { const i = y * w + x; if (fg[i]) cnt[ord.get(as[i])]++; } const m = Math.max(...cnt); d += m ? cnt.indexOf(m) : 0; }
+  return { pal, pat, cut, tx: { w: N, h: N, d }, fg };
+}
+return { PAL, SLOTS, STY, styName, okHex, dk, lt, svg, analyze, colorName };
+})();

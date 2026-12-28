@@ -37,10 +37,11 @@ const dday = t => { const a = pd(t.start); if (!a || t.wish) return ''; const n 
 
 /* ── trips ── */
 function norm(t) {
-  t = Object.assign({ name: '새 여행', en: '', emoji: '✈️', place: '', start: '', end: '', wish: false, people: [], color: 'sky', link: '', note: '', booking: '', diary: {}, budget: { total: 0, items: [] }, pack: [], places: [], plan: [], bookings: [], cover: '', photos: [], center: null }, t);
+  t = Object.assign({ name: '새 여행', en: '', emoji: '✈️', place: '', start: '', end: '', wish: false, people: [], color: 'sky', link: '', note: '', booking: '', diary: {}, budget: { total: 0, items: [] }, pack: [], places: [], plan: [], bookings: [], cover: '', photos: [], center: null, fits: {}, closet: [], looks: {} }, t);
   if (!t.link && t.notion) t.link = t.notion; delete t.notion;
   t.budget = t.budget || { total: 0, items: [] }; t.budget.items = t.budget.items || [];
-  ['pack', 'places', 'plan', 'photos', 'people', 'bookings'].forEach(k => { if (!Array.isArray(t[k])) t[k] = []; });
+  ['pack', 'places', 'plan', 'photos', 'people', 'bookings', 'closet'].forEach(k => { if (!Array.isArray(t[k])) t[k] = []; });
+  ['fits', 'looks'].forEach(k => { if (!isObj(t[k])) t[k] = {}; });
   if (!t.diary || typeof t.diary !== 'object') t.diary = {};
   return t;
 }
@@ -83,7 +84,7 @@ async function shrink(file) { try { const bm = await createImageBitmap(file); co
 const photoImg = (id, alt, fallback) => `<img data-photo="${h(id)}" data-alt="${h(fallback || '')}" alt="${h(alt)}" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">`;
 
 /* ── routing ── */
-const TABS = [['today', '오늘', 'sun'], ['map', '장소 지도', 'map'], ['plan', '일정', 'cal'], ['book', '예약', 'ticket'], ['note', '여행 노트', 'note'], ['budget', '예산·정산', 'wallet'], ['pack', '준비물', 'check']];
+const TABS = [['today', '오늘', 'sun'], ['map', '장소 지도', 'map'], ['plan', '일정', 'cal'], ['book', '예약', 'ticket'], ['fit', '코디', 'shirt'], ['note', '여행 노트', 'note'], ['budget', '예산·정산', 'wallet'], ['pack', '준비물', 'check']];
 const hasToday = t => !!(t && t.start && !t.wish && stat(t) !== 'done');
 function swap(fn) { const clear = () => $$('[style*="view-transition-name"]').forEach(e => e.style.viewTransitionName = ''); if (document.startViewTransition && !reduced() && S.rendered && document.visibilityState === 'visible') { try { const v = document.startViewTransition(() => { fn(); }); v.ready.catch(() => { }); v.updateCallbackDone.catch(() => { }); v.finished.catch(() => { }).finally(clear); } catch (e) { fn(); clear(); } } else { fn(); clear(); } }
 function route() {
@@ -287,8 +288,9 @@ function rTrip() {
   const ink = $('.ink', tabs), sel = $('[aria-selected=true]', tabs);
   const place = () => { if (sel) { ink.style.left = sel.offsetLeft + 'px'; ink.style.width = sel.offsetWidth + 'px'; } };
   if (pr && pr.l) { ink.style.transition = 'none'; ink.style.left = pr.l; ink.style.width = pr.w; requestAnimationFrame(() => { ink.style.transition = ''; place(); }); } else place();
+  if (sel && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft = sel.offsetLeft - (tabs.clientWidth - sel.offsetWidth) / 2;
   $('#tbody').className = 'tbody-in'; void $('#tbody').offsetWidth;
-  ({ today: tToday, map: tMap, plan: tPlan, book: tBook, note: tNote, budget: tBudget, pack: tPack })[S.tab](t);
+  ({ today: tToday, map: tMap, plan: tPlan, book: tBook, fit: tFit, note: tNote, budget: tBudget, pack: tPack })[S.tab](t);
   hydrate($('#v-trip'));
 }
 function dayChips(t, withNone) { const nd = nDays(t); return `<div class="days">${[['all', '전체 일정', '']].concat(Array.from({ length: nd }, (_, i) => [i + 1, 'DAY ' + (i + 1), md(dayDate(t, i + 1))])).concat(withNone ? [['none', '미정 장소', '']] : []).map(([k, l, s]) => `<button class="chip" data-a="day" data-k="${k}" aria-pressed="${String(S.day) === String(k)}">${l}${s ? ` <small>${s}</small>` : ''}</button>`).join('')}</div>`; }
@@ -584,6 +586,7 @@ document.addEventListener('click', e => {
     fxManual: () => { const c = t.budget.cur, r = krwPer(c, t), u = r && r < .1 ? 1000 : r && r < 1 ? 100 : 1; modal(`<h2>환율 직접 정하기<button type="button" class="ib" data-a="mclose" aria-label="닫기">${ic('x')}</button></h2><form id="fxf"><label>${u.toLocaleString('ko-KR')} ${c}는 몇 원인가요?<input id="fxv" type="number" step="any" inputmode="decimal" min="0" value="${r ? +(r * u).toFixed(4) : ''}" required></label><p class="hint" style="margin:0">환전 영수증의 환율을 넣으면 실제로 쓴 돈과 더 가깝게 계산돼요. 이미 기록한 지출 금액은 바뀌지 않아요.</p><div class="foot2"><button type="button" class="btn ghost" data-a="mclose">취소</button><button class="btn pri">저장</button></div></form>`); $('#fxf').onsubmit = ev => { ev.preventDefault(); const v = +$('#fxv').value; if (!(v > 0)) return; t.budget.fx = Object.assign({}, t.budget.fx, { [c]: v / u }); save(t); close(); tBudget(t); motion.after(); }; },
     fxAuto: () => { if (t.budget.fx) delete t.budget.fx[t.budget.cur]; save(t); tBudget(t); motion.after(); },
     copySettle: () => copyText(settleText(t), '정산 내용을 복사했어요 · 카톡에 붙여넣어 보세요'),
+    ...fitActs(t, b, id, k),
     export: exportAll, import: () => $('#importFile').click(), mapSettings
   };
   if (t && t._ro && S.view === 'trip' && !RO_OK.has(a) && A[a]) { toast('보기 전용이에요 · 초대받은 사람만 고칠 수 있어요'); return; }
@@ -1389,7 +1392,7 @@ async function pasteLink() {
 }
 
 /* ── 공개 보기: 누구나 보고, 고치기는 초대받은 사람만 ── */
-const RO_OK = new Set(['nextPhoto', 'bkType', 'go', 'newTrip', 'open', 'tab', 'ast', 'ay', 'day', 'cat', 'sel', 'desel', 'toggleRoute', 'rday', 'mode', 'roadCalc', 'tday', 'locate', 'copy', 'copyRules', 'account', 'setup', 'signin', 'signout', 'upAll', 'install', 'export', 'import', 'mapSettings', 'openToday', 'share', 'copyPub', 'pubAll']);
+const RO_OK = new Set(['fitDay', 'fitWho', 'nextPhoto', 'bkType', 'go', 'newTrip', 'open', 'tab', 'ast', 'ay', 'day', 'cat', 'sel', 'desel', 'toggleRoute', 'rday', 'mode', 'roadCalc', 'tday', 'locate', 'copy', 'copyRules', 'account', 'setup', 'signin', 'signout', 'upAll', 'install', 'export', 'import', 'mapSettings', 'openToday', 'share', 'copyPub', 'pubAll']);
 const pubCopy = t => { const o = strip(t); delete o.booking; delete o.budget; o.link = ''; (o.places || []).forEach(p => { delete p.link; }); o.bookings = (o.bookings || []).map(b => ({ id: b.id, type: b.type, title: b.title, date: b.date || '', time: b.time || '', end: b.end || '', endTime: b.endTime || '', where: b.where || '', f: Object.fromEntries(Object.entries(b.f || {}).filter(([k]) => ['airline', 'flight', 'number', 'mode', 'from', 'to', 'company', 'car', 'room'].includes(k))) })); o.photos = []; o.cover = ''; return o; };
 const pubLink = t => `${location.origin}${location.pathname}#t=${t.id}`;
 function startPub() {
@@ -1539,6 +1542,157 @@ async function fillHours(t) {
   finally { S._filling = false; }
 }
 async function loadHours(t, id) { toast('영업시간 불러오는 중…'); const r = await hoursFor(t, [id]); det(r.tt); toast(r.ok ? '영업시간을 불러왔어요' : '구글에 영업시간 정보가 없어요'); }
+
+/* ── 코디: DAY별 픽셀 옷 입히기 ── */
+const PX = window.TDPix;
+const FDEF = { hat: { s: 'none', c: 'black' }, scarf: { s: 'none', c: 'cream' }, outer: { s: 'none', c: 'char' }, top: { s: 'tee', c: 'white' }, bottom: { s: 'jeans', c: 'denim' }, shoes: { s: 'sneak', c: 'white' }, bag: { s: 'none', c: 'black' } };
+const FK = { hat: 'hat', scarf: 'scarf', outer: 'out', top: 'top', bottom: 'bot', shoes: 'shoe', bag: 'bag' };
+const FLOOR = ['lav', 'lime', 'sky'];
+const fitPeople = t => t.people.length ? t.people : ['나'];
+const fitLook = (t, n) => { const v = t.looks[n]; if (v === 'm' || v === 's') return v; const ps = fitPeople(t); return ps.includes('승호') ? (n === '승호' ? 's' : 'm') : ps.indexOf(n) % 2 ? 's' : 'm'; };
+const fitRaw = (t, d, n) => { const f = t.fits[d]; return (isObj(f) && isObj(f[n]) && f[n]) || null; };
+const clItem = (t, i) => t.closet.find(x => x.id === i);
+function fitOf(t, raw) {
+  const o = {};
+  for (const [k] of PX.SLOTS) { let v = raw && raw[k]; if (isObj(v) && v.i) { const it = clItem(t, v.i); v = it && it.slot === k ? it : null; } o[k] = isObj(v) && PX.STY[k].some(x => x[0] === v.s) ? { s: v.s, c: v.c, hex: v.hex, c2: v.c2, pat: v.pat, tx: v.tx } : FDEF[k]; }
+  return o;
+}
+const fitName = (t, k, v) => { if (v.i) { const it = clItem(t, v.i); return it ? it.name : ''; } return v.s === 'none' ? '' : `${(PX.PAL[v.c] || PX.PAL.gray)[0]} ${PX.styName(k, v.s)}`; };
+const fitIcon = it => PX.svg('s', { ...FDEF, [it.slot]: { s: it.s, c: it.c, hex: it.hex, c2: it.c2, pat: it.pat, tx: it.tx } }, FK[it.slot]);
+function fitTips(t, d, w) {
+  const dt = dayDate(t, d), x = w && dt && w[iso(dt)]; if (!x) return [];
+  const avg = (x.max + x.min) / 2, need = avg <= 0 ? 5 : avg <= 5 ? 4 : avg <= 10 ? 3 : avg <= 16 ? 2 : avg <= 21 ? 1 : 0, out = [];
+  const wet = (x.code >= 51 && x.code <= 67) || (x.code >= 80 && x.code <= 82) || x.code >= 95, snow = (x.code >= 71 && x.code <= 77) || x.code === 85 || x.code === 86;
+  fitPeople(t).forEach(n => {
+    const raw = fitRaw(t, d, n); if (!raw) return; const o = fitOf(t, raw);
+    const v = ({ longpad: 4, coat: 3, shortpad: 3, wind: 1.5 }[o.outer.s] || 0) + ({ knit: 2, cardi: 1.5, hood: 1.5, shirt: 1, tee: .5 }[o.top.s] || 0) + (o.scarf.s === 'scarf' ? .5 : 0) + (['beanie', 'muff'].includes(o.hat.s) ? .5 : 0);
+    if (v < need) out.push(`${n}: ${o.outer.s === 'none' && need >= 3 ? '아우터가 없어요! 추울 수 있어요' : '조금 얇아요. 한 겹 더 챙겨요'}`);
+    else if (avg >= 20 && v >= 4) out.push(`${n}: 더울 수 있어요. 한 겹 벗어도 돼요`);
+    if (snow && !['boots', 'fur', 'longfur'].includes(o.shoes.s)) out.push(`${n}: 눈길이라 부츠가 좋아요`);
+  });
+  if (wet) out.push('비 소식이 있어요. 우산 챙겨요');
+  if (out.length && x.src === 'ly') out.push('작년 이맘때 날씨로 본 거예요');
+  return out;
+}
+function fitPackList(t, n) {
+  const m = new Map();
+  for (let d = 1; d <= nDays(t); d++) { const raw = fitRaw(t, d, n); if (!raw) continue; for (const [k] of PX.SLOTS) { const v = isObj(raw[k]) ? raw[k] : FDEF[k], nm = fitName(t, k, v); if (!nm) continue; const id = k + '|' + (v.i || v.s + '|' + v.c), e = m.get(id); if (e) e.n++; else m.set(id, { nm, n: 1, slot: k, o: fitOf(t, raw)[k] }); } }
+  const ord = PX.SLOTS.map(x => x[0]); return [...m.values()].sort((a, b) => ord.indexOf(a.slot) - ord.indexOf(b.slot));
+}
+function fitDaysHTML(t) {
+  const ps = fitPeople(t);
+  return Array.from({ length: nDays(t) }, (_, i) => { const d = i + 1, dt = dayDate(t, d), any = ps.some(n => fitRaw(t, d, n)), x = S.fwx && dt && S.fwx[iso(dt)];
+    return `<button class="fday" style="--i:${Math.min(i, 8)}" data-a="fitDay" data-k="${d}" aria-pressed="${S.fday === d}"><span class="fdh"><b class="px">DAY ${d}</b><small>${dt ? `${md(dt)} (${WD[dt.getDay()]})` : ''}</small></span><span class="fst ${FLOOR[i % 3]}">${ps.map(n => { const r = fitRaw(t, d, n); return `<span class="fch ${r ? '' : 'no'}">${PX.svg(fitLook(t, n), fitOf(t, r))}</span>`; }).join('')}</span><span class="fdw">${x ? `${WMO(x.code)[0]} ${Math.round(x.max)}°<i>/${Math.round(x.min)}°</i>` : ''}<em class="${fitTips(t, d, S.fwx).some(y => /:/.test(y)) ? 'warn' : ''}">${any ? (fitTips(t, d, S.fwx).some(y => /:/.test(y)) ? '옷 확인!' : '코디 완료') : t._ro ? '' : '골라주세요'}</em></span></button>`; }).join('');
+}
+function fitEdHTML(t) {
+  const d = S.fday, ps = fitPeople(t), n = S.fwho, raw = fitRaw(t, d, n), k = S.fslot, cur = (raw && isObj(raw[k]) && raw[k]) || FDEF[k], tips = fitTips(t, d, S.fwx), dt = dayDate(t, d);
+  const names = PX.SLOTS.map(([s]) => raw ? fitName(t, s, isObj(raw[s]) ? raw[s] : FDEF[s]) : '').filter(Boolean);
+  const cl = t.closet.filter(x => x.slot === k && PX.STY[k].some(y => y[0] === x.s));
+  const stage = `<div class="fstage ${FLOOR[(d - 1) % 3]}">${ps.map(p => `<button class="fbig ${fitRaw(t, d, p) ? '' : 'no'}" data-a="fitWho" data-k="${h(p)}" aria-pressed="${p === n}">${PX.svg(fitLook(t, p), fitOf(t, fitRaw(t, d, p)))}<span>${h(p)}</span></button>`).join('')}</div>`;
+  const tip = tips.length ? `<ul class="ftip">${tips.map(x => `<li>${h(x)}</li>`).join('')}</ul>` : '';
+  const top = `<header class="feh"><h3><span class="px">DAY ${d}</span> 코디${dt ? ` <small>${md(dt)} (${WD[dt.getDay()]})</small>` : ''}</h3>${t._ro ? '' : `<span>${d > 1 && fitRaw(t, d - 1, n) ? `<button class="btn sm ghost" data-a="fitPrev">${ic('copy')}전날 옷 그대로</button>` : ''}${raw ? `<button class="btn sm ghost" data-a="fitClear">비우기</button>` : ''}</span>`}</header>`;
+  if (t._ro) return top + stage + `<p class="fwear">${names.length ? `<b>${h(n)}</b> ${h(names.join(' · '))}` : '아직 고른 옷이 없어요'}</p>` + tip;
+  return top + stage + `<p class="fwear">${names.length ? `<b>${h(n)}</b> ${h(names.join(' · '))}` : `<b>${h(n)}</b> 옷을 골라 입혀주세요`}<button class="flook" data-a="fitLook">머리 바꾸기</button></p>${tip}
+  <div class="fslots" role="group" aria-label="옷 종류">${PX.SLOTS.map(([s, l]) => `<button data-a="fitSlot" data-k="${s}" aria-pressed="${s === k}">${l}</button>`).join('')}</div>
+  <div class="fsty">${PX.STY[k].map(([s, l]) => `<button class="chip" data-a="fitSty" data-k="${s}" aria-pressed="${!!raw && !cur.i && cur.s === s}">${l}</button>`).join('')}</div>
+  ${!cur.i && cur.s === 'none' ? '' : `<div class="fcol" role="group" aria-label="색">${Object.entries(PX.PAL).map(([c, [l, x]]) => `<button data-a="fitCol" data-k="${c}" aria-pressed="${!!raw && !cur.i && cur.c === c}" aria-label="${l}" title="${l}" style="--c:${x}"></button>`).join('')}</div>`}
+  <div class="fcl"><div class="fclh"><b>사진으로 만든 옷</b><button class="btn sm pri" data-a="fitPhoto">${ic('photo')}옷 사진 넣기</button></div>${cl.length ? `<div class="fits">${cl.map(x => `<div class="fit1"><button class="fitb" draggable="true" data-fit="${h(x.id)}" data-a="fitWear" data-id="${h(x.id)}" aria-pressed="${cur.i === x.id}">${fitIcon(x)}<span>${h(x.name)}</span></button><button class="fitx" data-a="fitDel" data-id="${h(x.id)}" aria-label="${h(x.name)} 삭제">${ic('x')}</button></div>`).join('')}</div>` : `<p class="hint" style="margin:0">옷 사진을 넣으면 색과 무늬를 읽어 픽셀 옷으로 바꿔드려요. 사진은 저장하지 않아요.</p>`}</div>`;
+}
+function fitPackHTML(t) {
+  const ls = fitPeople(t).map(n => [n, fitPackList(t, n)]), tot = ls.reduce((a, x) => a + x[1].length, 0);
+  return `<header class="feh"><h3>코디로 짐 싸기</h3>${tot && !t._ro ? `<button class="btn sm" data-a="fitPack">${ic('check')}준비물에 넣기</button>` : ''}</header>${tot ? `<div class="fpk">${ls.filter(x => x[1].length).map(([n, l]) => `<section><h4>${h(n)} <small>${l.length}개</small></h4><ul>${l.map(x => `<li>${fitIcon({ ...x.o, slot: x.slot })}<span>${h(x.nm)}</span>${x.n > 1 ? `<em>${x.n}일</em>` : ''}</li>`).join('')}</ul></section>`).join('')}</div>` : '<p class="hint" style="margin:0">날마다 입을 옷을 고르면 챙길 옷이 여기에 모여요. 같은 옷은 한 번만 세요.</p>'}`;
+}
+function fitDraw(t, pop) {
+  const a = document.activeElement, fk = a && a.dataset && a.closest('.fitg') ? [a.dataset.a, a.dataset.k, a.dataset.id] : null, sc = ['.fdays', '.fslots'].map(q => $(q)?.scrollLeft || 0);
+  $('.fdays').innerHTML = fitDaysHTML(t); $('.fed').innerHTML = fitEdHTML(t); $('.fpack').innerHTML = fitPackHTML(t);
+  ['.fdays', '.fslots'].forEach((q, i) => { const e = $(q); if (e) e.scrollLeft = sc[i]; });
+  if (pop) $('.fbig[aria-pressed=true] .pxc')?.classList.add('hop');
+  if (fk) $$(`.fitg [data-a="${fk[0]}"]`).find(x => x.dataset.k === fk[1] && x.dataset.id === fk[2])?.focus({ preventScroll: true });
+}
+function tFit(t) {
+  const nd = nDays(t), ps = fitPeople(t);
+  if (S.fid !== t.id) { S.fid = t.id; S.fwx = null; S.fday = inTrip(t) || 1; }
+  if (!(S.fday >= 1 && S.fday <= nd)) S.fday = 1; if (!ps.includes(S.fwho)) S.fwho = ps[0]; if (!S.fslot) S.fslot = 'top';
+  $('#tbody').innerHTML = `<div class="packh"><div><h2>오늘 뭐 입지?</h2><span class="muted" style="font-size:14px">${t._ro ? '날마다 입을 옷이에요' : `날짜를 고르고 캐릭터에게 옷을 입혀보세요${t.people.length ? '' : ' · 여행 정보에 함께 가는 사람을 적으면 캐릭터가 늘어나요'}`}</span></div></div><div class="fitg"><div class="fdays in1"></div><section class="paper fed"></section><section class="paper fpack"></section></div>`;
+  fitDraw(t); setTimeout(() => $('.fdays')?.classList.remove('in1'), 900);
+  weather(t).then(w => { if (!w || S.fwx || S.fid !== t.id) return; S.fwx = w; if (S.view === 'trip' && S.tab === 'fit' && T() && T().id === t.id && $('.fitg')) fitDraw(T()); }).catch(() => { });
+}
+function fitSet(t, k, v, n = S.fwho) { const f = isObj(t.fits[S.fday]) ? t.fits[S.fday] : (t.fits[S.fday] = {}); if (!isObj(f[n])) f[n] = clone(FDEF); f[n][k] = v; save(t); fitDraw(t, true); }
+function fitActs(t, b, id, k) {
+  const cur = () => { const r = fitRaw(t, S.fday, S.fwho); return (r && isObj(r[S.fslot]) && r[S.fslot]) || FDEF[S.fslot]; };
+  return {
+    fitDay: () => { S.fday = +k; fitDraw(t, true); }, fitWho: () => { S.fwho = k; fitDraw(t, true); }, fitSlot: () => { S.fslot = k; fitDraw(t); },
+    fitSty: () => { const c = cur(); fitSet(t, S.fslot, { s: k, c: c.c || FDEF[S.fslot].c }); },
+    fitCol: () => { const c = cur(), it = c.i && clItem(t, c.i); fitSet(t, S.fslot, { s: it ? it.s : c.s || FDEF[S.fslot].s, c: k }); },
+    fitWear: () => { const it = clItem(t, id); if (it) fitSet(t, it.slot, { i: id }); },
+    fitDel: () => { const it = clItem(t, id); if (it) ask(`‘${it.name}’을(를) 옷장에서 지울까요? 이 옷을 입힌 날은 기본 옷으로 바뀌어요.`, () => { t.closet = t.closet.filter(x => x.id !== id); for (const d in t.fits) for (const n in t.fits[d]) if (isObj(t.fits[d][n]) && t.fits[d][n][it.slot]?.i === id) t.fits[d][n][it.slot] = clone(FDEF[it.slot]); save(t); fitDraw(t); }, '지우기'); },
+    fitPrev: () => { const p = fitRaw(t, S.fday - 1, S.fwho); if (!p) return; if (!isObj(t.fits[S.fday])) t.fits[S.fday] = {}; t.fits[S.fday][S.fwho] = clone(p); save(t); fitDraw(t, true); },
+    fitClear: () => { if (t.fits[S.fday]) delete t.fits[S.fday][S.fwho]; save(t); fitDraw(t); },
+    fitLook: () => { t.looks[S.fwho] = fitLook(t, S.fwho) === 'm' ? 's' : 'm'; save(t); fitDraw(t, true); },
+    fitPack: () => { let c = 0; fitPeople(t).forEach(n => { const g = `${n} 옷`; fitPackList(t, n).forEach(x => { if (!t.pack.some(y => y.group === g && y.text === x.nm)) { t.pack.push({ id: uid(), group: g, text: x.nm, done: false }); c++; } }); }); save(t); toast(c ? `옷 ${c}개를 준비물에 넣었어요 ✦` : '이미 준비물에 다 있어요'); },
+    fitPhoto: () => fitPhotoForm(t)
+  };
+}
+/* 사진 끌어다 입히기 (마우스) */
+document.addEventListener('dragstart', e => { const x = e.target.closest && e.target.closest('[data-fit]'); if (x) { S.fdrag = x.dataset.fit; e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData('text/plain', ''); } });
+document.addEventListener('dragover', e => { if (S.fdrag && e.target.closest && e.target.closest('.fbig')) e.preventDefault(); });
+document.addEventListener('drop', e => { const x = S.fdrag && e.target.closest && e.target.closest('.fbig'), t = T(); if (!x || !t || t._ro) return; e.preventDefault(); const it = clItem(t, S.fdrag); S.fdrag = null; if (it) { S.fwho = x.dataset.k; fitSet(t, it.slot, { i: it.id }); } });
+document.addEventListener('dragend', () => { S.fdrag = null; });
+
+/* 옷 사진 → 픽셀 옷 */
+const FPAT = [['plain', '민무늬'], ['stripe', '가로줄'], ['vstripe', '세로줄'], ['check', '체크'], ['cable', '꽈배기']];
+function fitPhotoForm(t) {
+  const q = { slot: S.fslot, s: '', pat: 'plain', mode: 'tpl', br: 0, bg: true, main: 0, box: [.08, .08, .84, .84] };
+  const firstS = k => PX.STY[k].find(x => x[0] !== 'none')[0]; q.s = firstS(q.slot);
+  const texSlot = () => ['top', 'outer', 'bottom'].includes(q.slot);
+  modal(`<h2>옷 사진으로 픽셀 옷 만들기<button type="button" class="ib" data-a="mclose" aria-label="닫기">${ic('x')}</button></h2><div id="fp"></div>`);
+  const root = $('#fp'); let cv = null, R = null;
+  const name = () => R ? `${PX.colorName(hexes()[q.main] || hexes()[0])} ${PX.styName(q.slot, q.s)}` : '';
+  const hexes = () => R.pal.map(p => PX.lt(p.hex, q.br / 100));
+  const item = () => { const H = hexes(), it = { slot: q.slot, s: q.s, hex: H[q.main] || H[0], c2: H[q.main ? 0 : 1] || PX.dk(H[0], .3) }; if (texSlot()) { if (q.mode === 'photo') it.tx = { ...R.tx, p: H }; else if (q.pat !== 'cable') it.pat = q.pat; } return it; };
+  const run = () => {
+    const [x, y, w, hh] = q.box, sx = x * cv.width, sy = y * cv.height, sw = Math.max(4, w * cv.width), sh = Math.max(4, hh * cv.height), k = Math.min(1, 110 / Math.max(sw, sh));
+    const c = Object.assign(document.createElement('canvas'), { width: Math.max(8, Math.round(sw * k)), height: Math.max(8, Math.round(sh * k)) }), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(cv, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    R = PX.analyze(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height, q.bg); q.main = 0; if (R) q.pat = R.pat;
+  };
+  const first = err => { root.innerHTML = `<button type="button" class="fdrop" id="fpPick">${ic('photo')}<b>${err || '옷 사진 고르기'}</b><span class="hint">쇼핑몰 사진이나 바닥에 펼쳐 찍은 사진이 제일 잘 돼요</span></button><input type="file" id="fpFile" accept="image/*" hidden><p class="hint" style="margin:10px 0 0">사진은 이 기기 안에서만 읽고 저장하지 않아요. 픽셀 옷만 남아요.</p>`; $('#fpPick').onclick = () => $('#fpFile').click(); $('#fpFile').onchange = e => { const f = e.target.files[0]; if (f) load1(f); }; };
+  const load1 = async f => {
+    const u = URL.createObjectURL(f);
+    try {
+      const im = new Image(); im.src = u; await im.decode(); const k = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight));
+      cv = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(im.naturalWidth * k)), height: Math.max(1, Math.round(im.naturalHeight * k)) }); const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height);
+      run(); shell();
+    } catch (e) { console.warn('fit photo', e); first('이 사진은 열 수 없어요. 다른 사진을 골라주세요'); } finally { URL.revokeObjectURL(u); }
+  };
+  const shell = () => {
+    root.innerHTML = `<div class="fpg"><div class="fpl"><div class="crop" id="crop"><div class="cbox" id="cbox">${['nw', 'ne', 'sw', 'se'].map(x => `<i data-h="${x}" class="${x}"></i>`).join('')}</div></div><span class="hint">네모를 움직여 옷만 담아주세요</span><div class="fpb"><button type="button" class="chip" id="fpBg" aria-pressed="true">배경 지우기</button><button type="button" class="chip" id="fpRe">다른 사진</button></div></div><div class="fpr" id="fpr"></div></div><div class="foot2"><button type="button" class="btn ghost" data-a="mclose">취소</button><button type="button" class="btn pri" id="fpSave">옷장에 넣고 입히기</button></div>`;
+    const cr = $('#crop'), bx = $('#cbox'); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', '올린 옷 사진'); cr.prepend(cv);
+    const lay = () => { const [x, y, w, hh] = q.box; Object.assign(bx.style, { left: x * 100 + '%', top: y * 100 + '%', width: w * 100 + '%', height: hh * 100 + '%' }); }; lay();
+    let st = null;
+    bx.onpointerdown = e => { e.preventDefault(); bx.setPointerCapture(e.pointerId); st = { h: e.target.dataset.h || '', x: e.clientX, y: e.clientY, b: q.box.slice(), r: cr.getBoundingClientRect() }; };
+    bx.onpointermove = e => { if (!st) return; const dx = (e.clientX - st.x) / st.r.width, dy = (e.clientY - st.y) / st.r.height; let [x, y, w, hh] = st.b, x2 = x + w, y2 = y + hh; const cl = (v, a, b) => Math.min(b, Math.max(a, v)), M = .12;
+      if (!st.h) { x = cl(x + dx, 0, 1 - w); y = cl(y + dy, 0, 1 - hh); x2 = x + w; y2 = y + hh; } else { if (st.h.includes('w')) x = cl(x + dx, 0, x2 - M); else x2 = cl(x2 + dx, x + M, 1); if (st.h.includes('n')) y = cl(y + dy, 0, y2 - M); else y2 = cl(y2 + dy, y + M, 1); }
+      q.box = [x, y, x2 - x, y2 - y]; lay(); };
+    bx.onpointerup = bx.onpointercancel = () => { if (!st) return; st = null; run(); side(); };
+    $('#fpBg').onclick = e => { q.bg = !q.bg; e.currentTarget.setAttribute('aria-pressed', q.bg); run(); side(); };
+    $('#fpRe').onclick = () => first();
+    $('#fpSave').onclick = () => { if (!R) return; const it = { id: 'c' + uid(), name: ($('#fpName').value.trim() || name()).slice(0, 30), ...item() }; t.closet.push(it); S.fslot = it.slot; close(); fitSet(t, it.slot, { i: it.id }); toast(`‘${it.name}’을(를) 옷장에 넣고 입혔어요 ✦`); };
+    side();
+  };
+  const chips = (arr, cur, a) => arr.map(([k, l]) => `<button type="button" class="chip" data-p="${a}" data-v="${k}" aria-pressed="${k === cur}">${l}</button>`).join('');
+  const prev = () => { const it = item(), o = fitOf(t, fitRaw(t, S.fday, S.fwho)); o[it.slot] = it; if (it.slot === 'top') o.outer = FDEF.outer; $('#fpPv').innerHTML = `<span class="fpi">${fitIcon(it)}</span>${PX.svg(fitLook(t, S.fwho), o)}`; $('#fpName').placeholder = name(); $$('#fpr .pc1').forEach((e, i) => { e.style.setProperty('--c', hexes()[i]); }); };
+  const side = () => {
+    const r = $('#fpr'); if (!R) { r.innerHTML = '<p class="hint">옷을 찾지 못했어요. 네모를 옷에 맞춰주세요.</p>'; $('#fpSave').disabled = true; return; } $('#fpSave').disabled = false;
+    r.innerHTML = `<div class="fpv" id="fpPv"></div><div><small>찾은 색 · 누르면 옷의 기본 색이 돼요</small><div class="fpc">${R.pal.map((p, i) => `<button type="button" class="pc1" data-p="main" data-v="${i}" aria-pressed="${q.main === i}"><i></i>${PX.colorName(p.hex)} <em>${p.pct}%</em></button>`).join('')}</div></div>
+    <div><small>어떤 옷이에요?</small><div class="fpc">${chips(PX.SLOTS, q.slot, 'slot')}</div><div class="fpc sub">${chips(PX.STY[q.slot].filter(x => x[0] !== 'none'), q.s, 's')}</div></div>
+    ${texSlot() ? `<div><small>표현</small><div class="fpc">${chips([['tpl', '색·무늬로'], ['photo', '사진 그대로']], q.mode, 'mode')}</div>${q.mode === 'tpl' ? `<div class="fpc sub">${chips(FPAT.filter(x => x[0] !== 'cable' || (q.slot === 'top' && q.s === 'knit')), q.pat, 'pat')}</div>` : ''}</div>` : ''}
+    <label class="fbr">사진이 어두우면 밝게<input type="range" id="fpBr" min="0" max="50" step="5" value="${q.br}"></label><label>옷 이름<input id="fpName" maxlength="30" value="${h(q.nm || '')}"></label>`;
+    $$('[data-p]', r).forEach(b => b.onclick = () => { const k = b.dataset.p, v = b.dataset.v; q[k] = k === 'main' ? +v : v; if (k === 'slot') { q.s = firstS(v); } if (q.pat === 'cable' && !(q.slot === 'top' && q.s === 'knit')) q.pat = 'plain'; side(); $$('[data-p]', $('#fpr')).find(x => x.dataset.p === k && x.dataset.v === v)?.focus({ preventScroll: true }); });
+    $('#fpBr').oninput = e => { q.br = +e.target.value; prev(); }; $('#fpName').oninput = e => { q.nm = e.target.value; };
+    prev();
+  };
+  first();
+}
 
 /* ── boot ── */
 load(); loadBase(); route(); cloudBoot(); syncUI(); takeShared();
