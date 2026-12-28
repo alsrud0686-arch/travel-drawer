@@ -43,6 +43,8 @@ function norm(t) {
   ['pack', 'places', 'plan', 'photos', 'people', 'bookings', 'closet'].forEach(k => { if (!Array.isArray(t[k])) t[k] = []; });
   ['fits', 'looks'].forEach(k => { if (!isObj(t[k])) t[k] = {}; });
   if (!t.diary || typeof t.diary !== 'object') t.diary = {};
+  // Firestore는 배열 안의 배열을 못 받아서, 영업시간 구간은 '요일,분,요일,분' 글자로 둬요
+  t.places.forEach(p => { if (p && p.hours && Array.isArray(p.hours.per)) p.hours.per = p.hours.per.map(x => Array.isArray(x) ? x.join(',') : x); });
   return t;
 }
 const T = () => S.trips[S.cur];
@@ -66,7 +68,7 @@ function setSave(ok, msg) {
   const el = $('#save'); if (!el) return; const lb = +localStorage.getItem('td.backup') || 0, n = Object.keys(S.trips).length;
   let txt, warn = !!msg, click = null;
   if (msg) txt = msg;
-  else if (C.user) { const off = !navigator.onLine; txt = C.state === 'err' ? '동기화 문제 · 눌러서 확인' : off ? (C.dirty.size ? '오프라인 · 연결되면 올라가요' : '오프라인 · 저장된 내용 보는 중') : C.dirty.size || C.pushing ? '클라우드에 올리는 중…' : '클라우드와 동기화됨'; warn = C.state === 'err' || (off && C.dirty.size > 0); click = accountModal; }
+  else if (C.user) { const off = !navigator.onLine; txt = C.state === 'err' || C.pushErr >= 3 ? '클라우드에 못 올리고 있어요 · 눌러서 확인' : off ? (C.dirty.size ? '오프라인 · 연결되면 올라가요' : '오프라인 · 저장된 내용 보는 중') : C.dirty.size || C.pushing ? '클라우드에 올리는 중…' : '클라우드와 동기화됨'; warn = C.state === 'err' || C.pushErr >= 3 || (off && C.dirty.size > 0); click = accountModal; }
   else { const stale = n && Date.now() - lb > 14 * 864e5; txt = stale ? (lb ? '백업한 지 2주가 지났어요' : '아직 백업 파일이 없어요') : '이 브라우저에 저장됨'; warn = !!stale; if (stale) click = exportAll; }
   el.className = 'save' + (warn ? ' warn' : '') + (ok ? ' pulse' : '') + (C.user ? ' cloud' : '');
   el.firstElementChild.innerHTML = `<use href="#i-${C.user ? 'cloud' : 'save'}"/>`;
@@ -797,12 +799,12 @@ async function pushAll() {
         merged = C.base[id] ? strip(norm(merge3(C.base[id], mine, remote))) : mine;
         tx.update(ref, { trip: merged, updatedAt: fs.serverTimestamp(), updatedBy: C.user.uid });
       });
-      C.base[id] = merged; if (merged.pub || (C.pubDocs && C.pubDocs[id])) syncPub(id, merged); const cur = S.trips[id];
+      C.pushErr = 0; C.base[id] = merged; if (merged.pub || (C.pubDocs && C.pubDocs[id])) syncPub(id, merged); const cur = S.trips[id];
       if (cur) {
         if (same(strip(cur), mine)) { C.dirty.delete(id); if (!same(mine, merged)) { S.trips[id] = Object.assign(norm(clone(merged)), { id, _c: cur._c }); softRender(); } }
         else S.trips[id] = Object.assign(norm(merge3(mine, strip(cur), merged)), { id, _c: cur._c });
       }
-    } catch (e) { console.warn('push', e); if (e.code === 'not-found' || e.code === 'permission-denied') C.dirty.delete(id); else retry = true; }
+    } catch (e) { console.warn('push', e); if (e.code === 'not-found' || e.code === 'permission-denied') C.dirty.delete(id); else { retry = true; if (e.code !== 'unavailable') C.pushErr = (C.pushErr || 0) + 1; } }
   }
   C.pushing = false; saveBase(); persist(); syncUI();
   if (C.dirty.size) schedulePush(retry ? 15000 : 900);
@@ -1492,7 +1494,7 @@ async function gDetails(id) {
   await pl.fetchFields({ fields: ['regularOpeningHours', 'nationalPhoneNumber', 'rating', 'userRatingCount', 'googleMapsURI', 'websiteURI', 'types', 'formattedAddress', 'location', 'businessStatus'] });
   const oh = pl.regularOpeningHours, pt = x => x ? [x.day, x.hour * 60 + x.minute] : [-1, 0];
   return {
-    hours: oh && oh.weekdayDescriptions && oh.weekdayDescriptions.length ? { txt: oh.weekdayDescriptions.slice(), per: (oh.periods || []).map(x => [...pt(x.open), ...pt(x.close)]) } : null,
+    hours: oh && oh.weekdayDescriptions && oh.weekdayDescriptions.length ? { txt: oh.weekdayDescriptions.slice(), per: (oh.periods || []).map(x => [...pt(x.open), ...pt(x.close)].join(',')) } : null,
     phone: pl.nationalPhoneNumber || '', rating: pl.rating || 0, nrat: pl.userRatingCount || 0, web: pl.websiteURI || '', gurl: pl.googleMapsURI || '',
     addr: (pl.formattedAddress || '').replace(/^대한민국\s*/, ''), lat: pl.location ? pl.location.lat() : null, lng: pl.location ? pl.location.lng() : null,
     cat: catOf(pl.types), closed: pl.businessStatus === 'CLOSED_PERMANENTLY'
@@ -1501,7 +1503,7 @@ async function gDetails(id) {
 const applyInfo = (p, x) => { if (x.hours) { p.hours = x.hours; delete p.hrsNone; } else if (!p.hours) p.hrsNone = 1; if (x.phone && !p.phone) p.phone = x.phone; ['rating', 'nrat', 'web'].forEach(k => { if (x[k]) p[k] = x[k]; }); if (x.closed) p.closed = 1; else delete p.closed; if (x.addr && !p.addr) p.addr = x.addr; };
 const hrsLine = (p, d) => { const l = p.hours && p.hours.txt && p.hours.txt[(d.getDay() + 6) % 7]; return l ? l.replace(/^[^:：]*[:：]\s*/, '') : ''; };
 function hrsAt(p, d, mins) {
-  const H = p.hours; if (!H || !d) return null; const line = hrsLine(p, d);
+  const H0 = p.hours; if (!H0 || !d) return null; const H = { per: H0.per && H0.per.map(x => typeof x === 'string' ? x.split(',').map(Number) : x) }; const line = hrsLine(p, d);
   if (!H.per || !H.per.length) return /휴무|closed/i.test(line) ? { closed: true, line } : null;
   if (H.per.some(x => x[2] < 0)) return { open: true, line };
   const wd = d.getDay(); if (!H.per.some(x => x[0] === wd)) return { closed: true, line };
