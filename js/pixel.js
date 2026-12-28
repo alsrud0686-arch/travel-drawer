@@ -1,7 +1,7 @@
 /* 여행서랍 픽셀 코디: 캐릭터 그리기 + 옷 사진에서 색·무늬 읽기 (사진은 이 기기 안에서만 처리하고 저장하지 않아요) */
 window.TDPix = (() => {
 'use strict';
-const PAL = { cream: ['크림', '#f3ead7'], lav: ['라벤더', '#b99ce6'], lime: ['라임', '#c9d66a'], sky: ['하늘', '#9ccbd9'], denim: ['데님', '#6f8fb8'], cherry: ['체리', '#c8463d'], mustard: ['머스타드', '#d9a441'], char: ['차콜', '#3b3a40'], brown: ['브라운', '#8a5a3c'], white: ['화이트', '#f4f1ea'], ice: ['아이스블루', '#bcd6ee'], gray: ['그레이', '#9a979f'], black: ['블랙', '#2a282f'] };
+const PAL = { cream: ['크림', '#f3ead7'], lav: ['라벤더', '#b99ce6'], lime: ['라임', '#c9d66a'], sky: ['하늘', '#9ccbd9'], denim: ['데님', '#6f8fb8'], cherry: ['체리', '#c8463d'], mustard: ['머스타드', '#d9a441'], char: ['차콜', '#3b3a40'], brown: ['브라운', '#8a5a3c'], white: ['화이트', '#f4f1ea'], ice: ['아이스블루', '#bcd6ee'], gray: ['그레이', '#9a979f'], black: ['블랙', '#2a282f'], navy: ['네이비', '#2b3a63'], blue: ['블루', '#3d6fc4'], mint: ['민트', '#a6dccb'], green: ['그린', '#4c8f5d'], khaki: ['카키', '#74734c'], beige: ['베이지', '#d9c4a0'], yellow: ['옐로', '#f2d45c'], orange: ['오렌지', '#e8894a'], wine: ['와인', '#7a2838'], pink: ['핑크', '#f2b3c4'], purple: ['퍼플', '#7a52a8'] };
 const SLOTS = [['hat', '모자'], ['scarf', '목도리'], ['outer', '아우터'], ['top', '상의'], ['bottom', '하의'], ['shoes', '신발'], ['bag', '가방']];
 const STY = {
   hat: [['none', '없음'], ['beanie', '비니'], ['bucket', '버킷햇'], ['muff', '귀마개']],
@@ -192,5 +192,61 @@ function analyze(px, w, h, cutBg = true) {
   const N = 16; let d = ''; for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) { const cnt = [0, 0, 0, 0, 0]; const xa = Math.floor(x0 + (x1 - x0 + 1) * u / N), xb = Math.max(xa + 1, Math.floor(x0 + (x1 - x0 + 1) * (u + 1) / N)), ya = Math.floor(y0 + (y1 - y0 + 1) * v / N), yb = Math.max(ya + 1, Math.floor(y0 + (y1 - y0 + 1) * (v + 1) / N)); for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) { const i = y * w + x; if (fg[i]) cnt[ord.get(as[i])]++; } const m = Math.max(...cnt); d += m ? cnt.indexOf(m) : 0; }
   return { pal, pat, cut, tx: { w: N, h: N, d }, fg };
 }
-return { PAL, SLOTS, STY, styName, okHex, dk, lt, svg, analyze, colorName };
+/* ── 말로 입히기: 문장에서 사람·날짜·색·무늬·옷을 차례로 찾아요 ── */
+const SAY = [
+  // 옷 [종류, 정규식, 칸, 모양, 비슷한 걸로 대신했으면 그 말]
+  ...[['hat', 'beanie', '비니|털\\s?모자|니트\\s?모자|방울\\s?모자'], ['hat', 'bucket', '버킷\\s?햇|버킷\\s?모자|벙거지(?:\\s?모자)?'], ['hat', 'muff', '귀마개|귀도리|이어머프'], ['hat', 'bucket', '볼캡|캡\\s?모자|야구\\s?모자|밀짚\\s?모자|캡', 1], ['hat', 'beanie', '모자'],
+    ['scarf', 'scarf', '목도리|머플러|스카프|넥워머'],
+    ['outer', 'longpad', '롱\\s?패딩|긴\\s?패딩'], ['outer', 'shortpad', '숏\\s?패딩|짧은\\s?패딩|경량\\s?패딩|푸퍼|패딩'], ['outer', 'coat', '(?:롱|더플|떡볶이|트렌치|무스탕)?\\s?코트'], ['outer', 'coat', '무스탕|뽀글이|후리스|플리스', 1], ['outer', 'wind', '바람막이|윈드\\s?브레이커|아노락'], ['outer', 'wind', '자켓|재킷|잠바|점퍼|집업|후드\\s?집업|야상', 1], ['outer', '', '아우터|겉옷|외투'],
+    ['top', 'cardi', '(?:니트\\s?|카라\\s?)?가디건|카디건'], ['top', 'hood', '후드\\s?티(?:셔츠)?|후드|후디'], ['top', 'hood', '맨투맨|스웨트\\s?셔츠|스웻\\s?셔츠', 1], ['top', 'knit', '니트|스웨터|풀오버'], ['top', 'knit', '목\\s?폴라(?:티)?|폴라\\s?티|폴라|터틀넥|조끼|베스트', 1], ['top', 'tee', '티\\s?셔츠|반팔(?:\\s?티)?|긴팔(?:\\s?티)?|티(?=$|[\\s,.!를로랑에은는])'], ['top', 'tee', '나시|민소매|탱크\\s?탑', 1], ['top', 'shirt', '와이\\s?셔츠|셔츠|남방|블라우스'], ['top', '', '상의|윗옷'],
+    ['bottom', 'jeans', '청\\s?바지|데님\\s?(?:바지|팬츠)'], ['bottom', 'jeans', '스키니|반\\s?바지|핫\\s?팬츠|쇼츠', 1], ['bottom', 'cargo', '카고\\s?(?:바지|팬츠)?|등산\\s?바지'], ['bottom', 'wide', '와이드\\s?(?:바지|팬츠)?|슬랙스|면\\s?바지|통\\s?바지|조거\\s?(?:바지|팬츠)?|추리닝|레깅스|바지|팬츠'], ['bottom', 'ruffle', '캉캉\\s?(?:치마|스커트)?|프릴\\s?(?:치마|스커트)|티어드\\s?(?:치마|스커트)?'], ['bottom', 'skirt', '(?:플리츠|주름|미니|짧은|롱|긴)?\\s?(?:치마|스커트)'], ['bottom', 'skirt', '원피스|드레스', 1], ['bottom', '', '하의'],
+    ['shoes', 'longfur', '롱\\s?털\\s?부츠|긴\\s?털\\s?부츠'], ['shoes', 'fur', '털\\s?부츠|어그\\s?(?:부츠)?|털\\s?신발|방한화'], ['shoes', 'boots', '(?:롱\\s?|앵클\\s?|첼시\\s?)?부츠|워커|장화'], ['shoes', 'loafer', '(?:퍼\\s?)?로퍼'], ['shoes', 'loafer', '구두|샌들|슬리퍼|쪼리|플랫', 1], ['shoes', 'sneak', '운동화|스니커즈|러닝화|단화|컨버스'], ['shoes', '', '신발'],
+    ['bag', 'furbag', '퍼\\s?백|털\\s?가방'], ['bag', 'moon', '하프\\s?문\\s?백|숄더\\s?백'], ['bag', 'cross', '크로스\\s?백'], ['bag', 'cross', '백팩|배낭|에코\\s?백|힙색', 1], ['bag', '', '가방']].map(([slot, st, re, near]) => ['g', re, { slot, s: st, near }]),
+  ...[['ice', '아이스\\s?블루|연\\s?하늘색?'], ['sky', '하늘색?|스카이\\s?블루|소라색?'], ['lav', '연\\s?보라색?|라벤더(?:색)?|라일락'], ['purple', '보라색?|보랏빛|퍼플'], ['lime', '연두색?|라임(?:색)?'], ['denim', '데님|연청|중청|진청|청(?=\\s?(?:치마|스커트|자켓|재킷|셔츠|남방|조끼))'], ['cherry', '빨간색?|빨강색?|레드|체리(?:색)?|붉은색?'], ['wine', '와인색?|버건디|자주색?|팥색'], ['pink', '연?\\s?분홍색?|(?:핫\\s?|연\\s?)?핑크색?'], ['mustard', '머스타드(?:색)?|겨자색?'], ['yellow', '노란색?|노랑색?|옐로우?|병아리색'], ['orange', '주황색?|오렌지색?|귤색'], ['char', '차콜(?:색)?|진\\s?회색|먹색|(?:다크|진한)\\s?그레이'], ['gray', '회색|그레이|쥐색|멜란지|은색'], ['brown', '갈색|브라운|밤색|초코(?:색|렛색?)?|초콜릿색?|고동색'], ['beige', '베이지색?|카멜(?:색)?|모래색|살구색'], ['cream', '아이보리(?:색)?|크림색?|상아색|오트밀(?:색)?'], ['white', '흰색?|하얀색?|하양|화이트|백색'], ['black', '검정색?|검은색?|검정|까만색?|까망|블랙|흑색'], ['navy', '네이비(?:색)?|남색|곤색'], ['blue', '파란색?|파랑색?|블루|청색'], ['mint', '민트색?|옥색'], ['khaki', '카키색?|국방색|올리브(?:색)?'], ['green', '초록색?|녹색|그린']].map(([c, re]) => ['c', re, c]),
+  ...[['vstripe', '세로\\s?(?:줄(?:무늬)?|스트라이프)|핀\\s?스트라이프'], ['stripe', '(?:가로\\s?)?줄\\s?무늬|(?:가로\\s?)?스트라이프|단가라'], ['check', '체크\\s?(?:무늬)?|격자\\s?(?:무늬)?|타탄'], ['cable', '꽈배기|케이블'], ['plain', '민무늬|무지']].map(([p, re]) => ['p', re, p]),
+  ['off', '벗겨|벗기|벗어|벗고|벗자|빼\\s?(?=$|[줘고자버\\s])|빼줘|없애|없이|제거', 1], ['all', '둘\\s?다|둘이|두\\s?사람|다\\s?같이|모두|커플(?:룩|로|티)?|우리', 1], ['ev', '매일|날마다|모든\\s?날|전체\\s?날|전\\s?일정|여행\\s?내내', 1],
+  ['clr', '초기화|비워|다\\s?벗|전부\\s?벗|싹\\s?벗', 1], ['prev', '(?:전날|어제)(?:\\s?옷|\\s?코디)?(?:이?랑|과|와)?\\s?(?:그대로|똑같이|같게|같이|처럼)', 1], ['undo', '되돌려|되돌리|취소|방금\\s?거\\s?말고', 1], ['sep', '[,.!\\n/]|그리고|하고', 1]
+].map(([k, re, v]) => [k, new RegExp(re, 'y'), v]);
+const ORD = [['첫\\s?째?\\s?날', 1], ['둘째\\s?날', 2], ['셋째\\s?날', 3], ['넷째\\s?날', 4], ['다섯째\\s?날', 5], ['여섯째\\s?날', 6], ['일곱째\\s?날', 7]].map(([r, n]) => [new RegExp(r, 'y'), n]);
+/* ctx: { people, nd, dates: ['2.25', …], closet } → { acts, flags… } */
+function say(text, ctx) {
+  const T = String(text || '').normalize('NFC').slice(0, 300), toks = []; let i = 0;
+  const at = (re) => { re.lastIndex = i; const m = re.exec(T); return m && m[0] ? m[0] : ''; };
+  const names = ctx.people.filter(Boolean), cl = (ctx.closet || []).filter((x) => x.name && x.name.length > 1);
+  while (i < T.length) {
+    let best = null; const put = (k, w, v) => { if (w && (!best || w.trim().length > best.w.trim().length)) best = { k, w, v }; };
+    for (const n of names) if (n.length > 1 && T.startsWith(n, i)) put('who', n, n);
+    for (const x of cl) if (T.startsWith(x.name, i)) put('cl', x.name, x);
+    let m = at(/(?:day|데이)\s?(\d{1,2})/iy) || at(/\d{1,2}\s?일\s?(?:차|째)/y); if (m) put('day', m, +m.match(/\d+/)[0]);
+    if (i === 0 || !/\d/.test(T[i - 1])) { m = at(/\d{1,2}\s?(?:월\s?|[./])\d{1,2}일?/y); if (m) { const q = m.match(/\d+/g).map(Number), d = ctx.dates.indexOf(q[0] + '.' + q[1]); put('day', m, d + 1 || -1); } }
+    for (const [re, n] of ORD) put('day', at(re), n); put('day', at(/마지막\s?날/y), ctx.nd);
+    for (const [k, re, v] of SAY) put(k, at(re), v);
+    if (best) { toks.push(best); i += best.w.length; } else i++;
+  }
+  const r = { acts: [], colors: [], pats: [] }; let who = [], days = [], wOpen = true, dOpen = true, cs = [], pt = null, last = null, group = [];
+  const flush = () => { if (last && cs.length && !last.c) { last.c = cs[0]; if (cs[1]) last.c2 = cs[1]; cs = []; } if (last && pt && !last.pat) { last.pat = pt; pt = null; } };
+  toks.forEach((t, n) => {
+    const nx = toks[n + 1];
+    if (t.k === 'who') { if (!wOpen) { flush(); who = []; last = null; group = []; } who = who.concat(t.v); wOpen = true; }
+    else if (t.k === 'all') { who = names.slice(); wOpen = true; }
+    else if (t.k === 'day') { if (!dOpen) { flush(); days = []; last = null; group = []; } days = days.concat(t.v); dOpen = true; }
+    else if (t.k === 'ev') { days = Array.from({ length: ctx.nd }, (_, q) => q + 1); dOpen = true; }
+    else if (t.k === 'c') cs.push(t.v);
+    else if (t.k === 'p') pt = t.v;
+    else if (t.k === 'g' || t.k === 'cl') {
+      const a = t.k === 'cl' ? { slot: t.v.slot, i: t.v.id } : { slot: t.v.slot, s: t.v.s, near: t.v.near ? t.w.trim() : '' };
+      // "비니 빨간색, 코트 검정" 처럼 색이 뒤에 오면 앞 옷에 붙여요
+      if (cs.length) { a.c = cs[0]; if (cs[1]) a.c2 = cs[1]; cs = []; } if (pt) { a.pat = pt; pt = null; }
+      a.who = who.slice(); a.days = days.slice(); wOpen = dOpen = false;
+      if (last && last.slot === a.slot && !last.done) { if (!a.c) { a.c = last.c; a.c2 = last.c2; } if (!a.pat) a.pat = last.pat; r.acts.splice(r.acts.indexOf(last), 1); group = group.filter((x) => x !== last); }
+      r.acts.push(a); group.push(a); last = a;
+    }
+    else if (t.k === 'off') { group.forEach((a) => { a.off = 1; a.done = 1; }); group = []; if (last) last.done = 1; r.off = 1; }
+    else if (t.k === 'sep') { flush(); if (last) last.done = 1; if (nx && nx.k !== 'off') last = cs.length ? last : null; }
+    else r[t.k] = 1;
+  });
+  flush(); r.colors = cs; r.pats = pt ? [pt] : []; r.who = [...new Set(who)]; r.days = [...new Set(days)];
+  return r;
+}
+return { say, PAL, SLOTS, STY, styName, okHex, dk, lt, svg, analyze, colorName };
 })();
