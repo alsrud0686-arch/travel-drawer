@@ -675,6 +675,26 @@ a.kv:hover{border-color:var(--ink)}
 .bkplan .btn{margin-left:auto}
 .bklink{display:inline-flex;gap:4px;align-items:center;align-self:flex-start;font-size:11px;font-weight:600;color:var(--acc);background:none;border:0;padding:2px 0;min-height:0}
 .bklink:hover{text-decoration:underline}
+
+/* ── 장소 사진 · 간판 ── */
+.it .tile.sign{position:relative;overflow:hidden;background:var(--ink) center/cover no-repeat;color:var(--card);border:1px solid var(--ink);box-shadow:inset 0 0 0 3px var(--card)}
+.it .tile.sign b{font-weight:800;letter-spacing:-.02em;line-height:1.05;text-align:center;word-break:keep-all;padding:0 4px;transition:opacity .3s}
+.it .tile.sign.l1 b,.it .tile.sign.l2 b{font-size:19px}.it .tile.sign.l3 b{font-size:15px}.it .tile.sign.l4 b{font-size:13px}
+.it .tile.sign i{position:absolute;right:3px;bottom:3px;width:18px;height:18px;border-radius:50%;background:var(--sky);color:var(--ink);display:grid;place-items:center;transition:opacity .3s}
+.it .tile.sign i svg{width:11px;height:11px}
+.it .tile.sign.숙소 i{background:var(--lime)}.it .tile.sign.식당 i,.it .tile.sign.카페 i{background:var(--lav)}
+.it .tile.sign.ph{box-shadow:none;animation:phIn .5s var(--out)}
+.it .tile.sign.ph b{opacity:0}
+.it .tile.sign.ph i{opacity:.92}
+@keyframes phIn{from{filter:blur(6px);opacity:.4}}
+.detph{display:none;position:relative;margin:-16px -16px 4px;border-radius:5px 5px 0 0;overflow:hidden;background:var(--bg)}
+.detph.in{display:block;animation:fadeUp .4s var(--out) both}
+.detph img{display:block;width:100%;height:170px;object-fit:cover}
+.detph .cap{position:absolute;left:8px;bottom:6px;font-size:11px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.detph .cap a{color:#fff}
+.detph .btn{position:absolute;right:8px;bottom:8px;background:var(--card)}
+.detph .btn small{font-size:11px;color:var(--mute)}
+
 @media (prefers-reduced-motion:reduce){
  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
  .reveal,.cards .card.reveal{opacity:1;transform:none}

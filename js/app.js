@@ -302,8 +302,8 @@ function shown(t) {
 /* map tab */
 function tMap(t) {
   const ps = shown(t); let n = 0; const num = {}; ps.forEach(p => { if (has(p)) num[p.id] = ++n; });
-  $('#tbody').innerHTML = dayChips(t, true) + `<div class="mapgrid${S.pick ? ' picking' : ''}"><div class="plist"><div class="ph"><div class="row"><h2>우리의 장소 <small>${ps.length}</small></h2><button class="btn sm ghost" data-a="addPlace">${ic('plus')}직접 담기</button></div><form class="quick" id="quickForm"><input id="quickQ" placeholder="장소 이름 또는 지도 링크 붙여넣기" aria-label="장소 이름 검색 또는 지도 링크 붙여넣기" autocomplete="off"><button class="btn sm pri" type="submit" aria-label="검색">${ic('search')}</button><button type="button" class="btn sm ghost" data-a="pasteLink" title="구글·네이버·카카오 지도에서 복사한 링크 붙여넣기">${ic('link')}링크</button></form><div class="srch">${ic('search')}<input id="pq" placeholder="담아둔 장소에서 찾기" value="${h(S.q)}" aria-label="담아둔 장소 검색"></div><div class="cats">${['전체', ...CATS].map(c => `<button class="chip" data-a="cat" data-k="${c}" aria-pressed="${S.cat === c}">${c}</button>`).join('')}</div></div><div class="items" id="items">${ps.map((p, i) => { const ds = daysOf(t, p.id); return `<button class="it" style="--i:${i}" data-a="sel" data-id="${h(p.id)}" aria-current="${S.sel === p.id}"><span class="tile ${h(p.cat)}">${ic(CI[p.cat] || 'pin')}</span><span><span class="c">${h(p.cat)}${p.fav ? ' <span class="heart">♥</span>' : ''}${p.visited ? ' <span class="tag">다녀옴</span>' : ''}${!has(p) ? ' <span class="tag none">위치 미지정</span>' : p.approx ? ' <span class="tag">대략 위치</span>' : ''}</span><h3>${h(p.name)}</h3>${p.memo ? `<p>${h(p.memo)}</p>` : p.addr ? `<p>${h(p.addr)}</p>` : ''}<span class="f"><span class="muted">${ds.length ? ds.map(d => 'DAY ' + d).join(' · ') : '일정 미정'}</span>${num[p.id] ? `<span class="n">${ic('pin', 'i', 'width:12px;height:12px')} ${num[p.id]}</span>` : ''}</span></span></button>`; }).join('') || '<div class="empty" style="margin:16px">위에서 장소 이름을 검색해 담아보세요.</div>'}</div><div class="foot-note">${ic('sparkle')}선택한 핀은 끌어서 옮길 수 있어요.</div></div><div class="mapcol"><div class="lmap" id="tmap"></div><div class="ov tl"><span class="pill"><b>${h(t.name)}</b><span class="muted">${n}개의 핀</span></span></div><div class="ov tr"><button class="pill" data-a="toggleRoute" aria-pressed="${S.route}">${ic('route')}방문 순서 ${S.route ? '✓' : ''}</button><button class="pill" data-a="mapSettings">${ic('map')}${useGoogle() ? '구글 지도' : '지도 설정'}</button></div><div class="ov bl" id="det"></div>${S.pick ? `<div class="pickbar">${ic('target')}<span>‘${h(pById(t, S.pick)?.name)}’ 위치를 지도에서 눌러주세요</span><button data-a="cancelPick">취소</button></div>` : ''}</div></div>`;
-  det(t);
+  $('#tbody').innerHTML = dayChips(t, true) + `<div class="mapgrid${S.pick ? ' picking' : ''}"><div class="plist"><div class="ph"><div class="row"><h2>우리의 장소 <small>${ps.length}</small></h2><button class="btn sm ghost" data-a="addPlace">${ic('plus')}직접 담기</button></div><form class="quick" id="quickForm"><input id="quickQ" placeholder="장소 이름 또는 지도 링크 붙여넣기" aria-label="장소 이름 검색 또는 지도 링크 붙여넣기" autocomplete="off"><button class="btn sm pri" type="submit" aria-label="검색">${ic('search')}</button><button type="button" class="btn sm ghost" data-a="pasteLink" title="구글·네이버·카카오 지도에서 복사한 링크 붙여넣기">${ic('link')}링크</button></form><div class="srch">${ic('search')}<input id="pq" placeholder="담아둔 장소에서 찾기" value="${h(S.q)}" aria-label="담아둔 장소 검색"></div><div class="cats">${['전체', ...CATS].map(c => `<button class="chip" data-a="cat" data-k="${c}" aria-pressed="${S.cat === c}">${c}</button>`).join('')}</div></div><div class="items" id="items">${ps.map((p, i) => { const ds = daysOf(t, p.id); return `<button class="it" style="--i:${i}" data-a="sel" data-id="${h(p.id)}" aria-current="${S.sel === p.id}">${thumb(p)}<span><span class="c">${h(p.cat)}${p.fav ? ' <span class="heart">♥</span>' : ''}${p.visited ? ' <span class="tag">다녀옴</span>' : ''}${!has(p) ? ' <span class="tag none">위치 미지정</span>' : p.approx ? ' <span class="tag">대략 위치</span>' : ''}</span><h3>${h(p.name)}</h3>${p.memo ? `<p>${h(p.memo)}</p>` : p.addr ? `<p>${h(p.addr)}</p>` : ''}<span class="f"><span class="muted">${ds.length ? ds.map(d => 'DAY ' + d).join(' · ') : '일정 미정'}</span>${num[p.id] ? `<span class="n">${ic('pin', 'i', 'width:12px;height:12px')} ${num[p.id]}</span>` : ''}</span></span></button>`; }).join('') || '<div class="empty" style="margin:16px">위에서 장소 이름을 검색해 담아보세요.</div>'}</div><div class="foot-note">${ic('sparkle')}선택한 핀은 끌어서 옮길 수 있어요.</div></div><div class="mapcol"><div class="lmap" id="tmap"></div><div class="ov tl"><span class="pill"><b>${h(t.name)}</b><span class="muted">${n}개의 핀</span></span></div><div class="ov tr"><button class="pill" data-a="toggleRoute" aria-pressed="${S.route}">${ic('route')}방문 순서 ${S.route ? '✓' : ''}</button><button class="pill" data-a="mapSettings">${ic('map')}${useGoogle() ? '구글 지도' : '지도 설정'}</button></div><div class="ov bl" id="det"></div>${S.pick ? `<div class="pickbar">${ic('target')}<span>‘${h(pById(t, S.pick)?.name)}’ 위치를 지도에서 눌러주세요</span><button data-a="cancelPick">취소</button></div>` : ''}</div></div>`;
+  det(t); loadThumbs(t, $('#items'));
   mkMap($('#tmap'), 't', center(t), 10).then(m => {
     if (!m) return;
     const pts = []; let k = 0;
@@ -325,9 +325,9 @@ function tMap(t) {
 }
 function det(t) {
   const el = $('#det'); if (!el) return; const p = S.sel && pById(t, S.sel);
-  if (!p) { el.innerHTML = `<div class="det"><b>장소를 누르면, 여행이 펼쳐져요.</b><p class="muted">지도 핀이나 왼쪽 장소를 선택해보세요.</p></div>`; return; }
+  if (!p) { el.innerHTML = `<div class="det"><b>장소를 누르면, 여행이 펼쳐져요.</b><p class="muted">지도 핀이나 왼쪽 장소를 선택해보세요.</p></div>`; detPhoto(t, p); return; }
   const ds = daysOf(t, p.id);
-  el.innerHTML = `<div class="det"><span class="muted" style="font-size:13px">${h(p.cat)}${ds.length ? ' · ' + ds.map(d => 'DAY ' + d).join(' · ') : ' · 일정 미정'}</span><h3>${h(p.name)}</h3>${p.memo ? `<p>${h(p.memo)}</p>` : ''}${p.addr ? `<p class="muted">${h(p.addr)}</p>` : ''}${!has(p) ? '<p style="color:var(--warn)">아직 지도에 위치가 없어요.</p>' : p.approx ? '<p class="muted">대략 위치예요. 핀을 끌어서 정확히 옮겨주세요.</p>' : ''}<div class="acts"><button class="btn sm ${p.visited ? 'pri' : ''}" data-a="visit" data-id="${h(p.id)}">${p.visited ? '✓ 다녀왔어요' : '방문 체크'}</button><button class="btn sm" data-a="fav" data-id="${h(p.id)}" aria-label="기대되는 곳"><span class="heart">${p.fav ? '♥' : '♡'}</span></button><button class="btn sm" data-a="pick" data-id="${h(p.id)}">${ic('target')}${has(p) ? '위치 다시 찍기' : '지도에서 찍기'}</button><button class="btn sm" data-a="editPlace" data-id="${h(p.id)}">${ic('edit')}수정</button>${has(p) ? `<a class="btn sm ghost" href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}" target="_blank" rel="noopener">길찾기</a>` : ''}${p.link && /^https?:\/\//.test(p.link) ? `<a class="btn sm ghost" href="${h(p.link)}" target="_blank" rel="noopener">${ic('link')}원래 링크</a>` : ''}<button class="ib" data-a="desel" aria-label="닫기">${ic('x')}</button></div></div>`;
+  el.innerHTML = `<div class="det">${useGoogle() ? `<div class="detph" data-id="${h(p.id)}"></div>` : ''}<span class="muted" style="font-size:13px">${h(p.cat)}${ds.length ? ' · ' + ds.map(d => 'DAY ' + d).join(' · ') : ' · 일정 미정'}</span><h3>${h(p.name)}</h3>${p.memo ? `<p>${h(p.memo)}</p>` : ''}${p.addr ? `<p class="muted">${h(p.addr)}</p>` : ''}${!has(p) ? '<p style="color:var(--warn)">아직 지도에 위치가 없어요.</p>' : p.approx ? '<p class="muted">대략 위치예요. 핀을 끌어서 정확히 옮겨주세요.</p>' : ''}<div class="acts"><button class="btn sm ${p.visited ? 'pri' : ''}" data-a="visit" data-id="${h(p.id)}">${p.visited ? '✓ 다녀왔어요' : '방문 체크'}</button><button class="btn sm" data-a="fav" data-id="${h(p.id)}" aria-label="기대되는 곳"><span class="heart">${p.fav ? '♥' : '♡'}</span></button><button class="btn sm" data-a="pick" data-id="${h(p.id)}">${ic('target')}${has(p) ? '위치 다시 찍기' : '지도에서 찍기'}</button><button class="btn sm" data-a="editPlace" data-id="${h(p.id)}">${ic('edit')}수정</button>${has(p) ? `<a class="btn sm ghost" href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}" target="_blank" rel="noopener">길찾기</a>` : ''}${p.link && /^https?:\/\//.test(p.link) ? `<a class="btn sm ghost" href="${h(p.link)}" target="_blank" rel="noopener">${ic('link')}원래 링크</a>` : ''}<button class="ib" data-a="desel" aria-label="닫기">${ic('x')}</button></div></div>`;
 }
 
 /* plan tab */
@@ -550,6 +550,7 @@ document.addEventListener('click', e => {
     openToday: () => open(id, 'today'),
     copyPub: () => { const tr = S.trips[id]; if (tr) copyText(pubLink(tr), '공개 링크를 복사했어요 · 누구나 볼 수 있어요'); },
     pubAll: () => { const ts = list().filter(x => x._c && !x.pub); ask(`클라우드 여행 ${ts.length}개를 누구나 볼 수 있게 공개할까요? 예약 번호·예약 메모·예산·참고 링크·사진은 빼고 공개돼요.`, async () => { ts.forEach(x => { x.pub = true; save(x); }); await pushAll(); for (const x of ts) await syncPub(x.id, S.trips[x.id] || x); render(); toast(`여행 ${ts.length}개를 공개했어요 🌐`); }, '모두 공개'); },
+    nextPhoto: () => { const p = pById(t, id); if (!p) return; p.phi = ((p.phi || 0) + 1) % 10; if (!t._ro) save(t); det(t); const el = $(`[data-ph="${CSS.escape(id)}"]`); if (el) { el.classList.remove('ph'); el.style.backgroundImage = ''; placePhoto(t, p).then(r => { if (r && el.isConnected) { el.style.backgroundImage = `url("${r.url}")`; el.classList.add('ph'); } }); } },
     optDay: () => optModal(t, +k), undoOpt: () => { if (!S.undo || S.undo.tid !== t.id) return; t.plan = S.undo.plan; const d = S.undo.d; S.undo = null; save(t); S.rday = d; tPlan(t); motion.after(); toast('원래 순서로 되돌렸어요'); },
     pasteLink, shareTo: () => { const sh = S.shared; close(); S.shared = null; open(id, 'map'); setTimeout(() => sh && sharedPlace(sh), 450); },
     tday: () => { S.tday = +k; S.tdayPicked = true; tToday(t); motion.after(); },
@@ -1366,7 +1367,7 @@ async function pasteLink() {
 }
 
 /* ── 공개 보기: 누구나 보고, 고치기는 초대받은 사람만 ── */
-const RO_OK = new Set(['bkType', 'go', 'newTrip', 'open', 'tab', 'ast', 'ay', 'day', 'cat', 'sel', 'desel', 'toggleRoute', 'rday', 'mode', 'roadCalc', 'tday', 'locate', 'copy', 'copyRules', 'account', 'setup', 'signin', 'signout', 'upAll', 'install', 'export', 'import', 'mapSettings', 'openToday', 'share', 'copyPub', 'pubAll']);
+const RO_OK = new Set(['nextPhoto', 'bkType', 'go', 'newTrip', 'open', 'tab', 'ast', 'ay', 'day', 'cat', 'sel', 'desel', 'toggleRoute', 'rday', 'mode', 'roadCalc', 'tday', 'locate', 'copy', 'copyRules', 'account', 'setup', 'signin', 'signout', 'upAll', 'install', 'export', 'import', 'mapSettings', 'openToday', 'share', 'copyPub', 'pubAll']);
 const pubCopy = t => { const o = strip(t); delete o.booking; delete o.budget; o.link = ''; (o.places || []).forEach(p => { delete p.link; }); o.bookings = (o.bookings || []).map(b => ({ id: b.id, type: b.type, title: b.title, date: b.date || '', time: b.time || '', end: b.end || '', endTime: b.endTime || '', where: b.where || '', f: Object.fromEntries(Object.entries(b.f || {}).filter(([k]) => ['airline', 'flight', 'number', 'mode', 'from', 'to', 'company', 'car', 'room'].includes(k))) })); o.photos = []; o.cover = ''; return o; };
 const pubLink = t => `${location.origin}${location.pathname}#t=${t.id}`;
 function startPub() {
@@ -1391,6 +1392,53 @@ async function syncPub(id, tr, force) {
 }
 function roLock(t) {
   document.body.classList.toggle('ro', !!(t && t._ro && S.view === 'trip'));
+}
+
+/* ── 장소 사진 (구글 장소 사진) · 없으면 상호명 간판 ── */
+const signTxt = n => { let s = String(n || '').replace(/\s*\(.*?\)\s*/g, '').replace(/\s+(본점|[가-힣]{1,4}점)$/, '').trim(); if (/[가-힣]/.test(s)) return s.replace(/\s+/g, '').slice(0, 4); return s.split(/\s+/).map(w => w[0] || '').join('').slice(0, 3).toUpperCase() || s.slice(0, 3).toUpperCase(); };
+const thumb = p => { const s = signTxt(p.name); return `<span class="tile sign ${h(p.cat)} l${Math.min(4, Math.max(1, s.length))}" data-ph="${h(p.id)}"><b>${h(s)}</b><i>${ic(CI[p.cat] || 'pin')}</i></span>`; };
+const PH = new Map(); let phBusy = 0; const phQ = [];
+const phRun = f => new Promise(res => { const go = async () => { phBusy++; try { res(await f()); } finally { phBusy--; const n = phQ.shift(); if (n) n(); } }; phBusy < 3 ? go() : phQ.push(go); });
+function placePhoto(t, p) {
+  if (!useGoogle() || !p || !p.name) return Promise.resolve(null);
+  const key = `${p.gid || p.name}|${p.phi || 0}`; if (PH.has(key)) return PH.get(key);
+  const pr = phRun(async () => {
+    try {
+      await loadGoogle(); const { Place } = await google.maps.importLibrary('places'); let place = null;
+      if (p.gid) { place = new Place({ id: p.gid }); await place.fetchFields({ fields: ['photos'] }); }
+      else {
+        const c = has(p) ? [p.lat, p.lng] : center(t), req = { textQuery: p.name + (p.addr && !/^[A-Za-z0-9\s,.-]+$/.test(p.addr) ? ' ' + p.addr : ''), fields: ['id', 'photos', 'location'], language: 'ko', maxResultCount: 1 };
+        if (c) req.locationBias = { center: { lat: c[0], lng: c[1] }, radius: has(p) && !p.approx ? 3000 : 30000 };
+        const { places } = await Place.searchByText(req); place = places && places[0];
+        if (place && place.location && c && km(c, [place.location.lat(), place.location.lng()]) > (has(p) && !p.approx ? 5 : 60)) place = null;
+        if (place && place.id) { p.gid = place.id; if (!t._ro) save(t); }
+      }
+      const ps = place && place.photos || []; if (!ps.length) return null;
+      const ph = ps[(p.phi || 0) % ps.length], a = (ph.authorAttributions || [])[0] || {};
+      return { url: ph.getURI({ maxWidth: 480, maxHeight: 480 }), n: ps.length, i: (p.phi || 0) % ps.length, by: a.displayName || '', byUrl: a.uri || '' };
+    } catch (e) { console.warn('photo', e); PH.delete(key); return null; }
+  });
+  PH.set(key, pr); return pr;
+}
+let phIO = null;
+function loadThumbs(t, root) {
+  if (!useGoogle() || !('IntersectionObserver' in window)) return;
+  if (phIO) phIO.disconnect();
+  phIO = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return; phIO.unobserve(e.target); const el = e.target, p = pById(t, el.dataset.ph);
+    placePhoto(t, p).then(r => { if (!r || !el.isConnected) return; const im = new Image(); im.onload = () => { el.style.backgroundImage = `url("${r.url}")`; el.classList.add('ph'); }; im.src = r.url; if (r.by) el.title = `사진: ${r.by} · Google`; });
+  }), { rootMargin: '160px' });
+  $$('[data-ph]', root || document).forEach(el => phIO.observe(el));
+}
+function detPhoto(t, p) {
+  const box = $('#det .detph'); if (!box) return;
+  if (!useGoogle()) { box.remove(); return; }
+  placePhoto(t, p).then(r => {
+    const b2 = $('#det .detph'); if (!b2 || b2.dataset.id !== p.id) return;
+    if (!r) { b2.remove(); return; }
+    b2.innerHTML = `<img src="${h(r.url)}" alt="${h(p.name)} 사진" loading="lazy"><span class="cap">사진: ${r.byUrl ? `<a href="${h(r.byUrl)}" target="_blank" rel="noopener">${h(r.by)}</a>` : h(r.by || '구글 사용자')} · Google</span>${r.n > 1 ? `<button class="btn sm" data-a="nextPhoto" data-id="${h(p.id)}">${ic('swap')}다른 사진 <small>${r.i + 1}/${Math.min(r.n, 10)}</small></button>` : ''}`;
+    b2.classList.add('in');
+  });
 }
 
 /* ── boot ── */
