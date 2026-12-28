@@ -458,20 +458,20 @@ function placeForm(p, q, pre) {
     try {
       const r = await geocode(qq, t); if (!r.length && typeof fb === 'string' && fb) { $('#g_q').value = fb; return run(); } if (!r.length) { box.innerHTML = '<span class="hint">결과가 없어요. 주소나 다른 이름으로 찾아보거나 지도에서 찍어주세요.</span>'; return; }
       box.innerHTML = r.map((x, i) => `<button type="button" style="--i:${i}" data-i="${i}" data-g="${h(x.gid || '')}"><b>${h(x.name || x.display_name.split(',')[0])}</b><small>${h(x.display_name)}</small></button>`).join('');
-      box.onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; const x = r[+b.dataset.i]; if (x.gid) setTimeout(() => loadInfo(x.gid)); $('#p_lat').value = (+x.lat).toFixed(6); $('#p_lng').value = (+x.lon).toFixed(6); if (!$('#p_name').value.trim()) $('#p_name').value = x.name || x.display_name.split(',')[0]; $('#p_addr').value = x.display_name.split(',').slice(0, 4).join(',').trim(); $('#locState').textContent = '✓ 위치를 정했어요'; box.innerHTML = ''; };
+      box.onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; const x = r[+b.dataset.i]; if (x.gid) setTimeout(() => loadInfo(x.gid, 1)); if (isNew && x.name) $('#p_name').value = x.name; $('#p_lat').value = (+x.lat).toFixed(6); $('#p_lng').value = (+x.lon).toFixed(6); if (!$('#p_name').value.trim()) $('#p_name').value = x.name || x.display_name.split(',')[0]; $('#p_addr').value = x.display_name.split(',').slice(0, 4).join(',').trim(); $('#locState').textContent = '✓ 위치를 정했어요'; box.innerHTML = ''; };
     } catch (e) { box.innerHTML = '<span class="hint">지금은 검색할 수 없어요. 지도에서 직접 찍어주세요.</span>'; }
   };
-  const loadInfo = async gid => {
+  const loadInfo = async (gid, pick) => {
     const st = $('#infoState'); if (!st || !useGoogle()) return; st.textContent = '불러오는 중…';
     try {
       if (!gid) gid = await gFindId(t, { name: $('#p_name').value.trim() || $('#g_q').value.trim(), addr: $('#p_addr').value.trim(), lat: parseFloat($('#p_lat').value), lng: parseFloat($('#p_lng').value) });
       if (!gid) { st.textContent = '구글에서 이 장소를 못 찾았어요 · 직접 적어주세요'; return; }
       const x = await gDetails(gid); if (!$('#pf')) return;
       Object.assign(inf, { got: 1, gid, rating: x.rating, nrat: x.nrat, web: x.web, closed: x.closed });
-      if (x.hours) { $('#p_hours').value = x.hours.txt.join('\n'); inf.txt0 = $('#p_hours').value; inf.per = x.hours.per; }
-      if (x.phone && !$('#p_phone').value.trim()) $('#p_phone').value = x.phone;
+      if (x.hours || pick) { $('#p_hours').value = x.hours ? x.hours.txt.join('\n') : ''; inf.txt0 = $('#p_hours').value; inf.per = x.hours ? x.hours.per : null; }
+      if (pick ? true : x.phone && !$('#p_phone').value.trim()) $('#p_phone').value = x.phone || '';
       if (x.addr && !$('#p_addr').value.trim()) $('#p_addr').value = x.addr;
-      if (x.gurl && !$('#p_link').value.trim()) $('#p_link').value = x.gurl;
+      if (x.gurl && (!$('#p_link').value.trim() || /^https:\/\/maps\.google\.com\/\?cid=/.test($('#p_link').value.trim()))) $('#p_link').value = x.gurl;
       if (x.cat && isNew && !S._catTouched) $('#p_cat').value = x.cat;
       if (x.lat != null && !$('#p_lat').value) { $('#p_lat').value = x.lat.toFixed(6); $('#p_lng').value = x.lng.toFixed(6); $('#locState').textContent = '✓ 위치를 정했어요'; }
       st.textContent = x.closed ? '⚠ 구글에 폐업한 곳으로 나와요' : (x.hours ? '✓ 영업시간을 불러왔어요' : '구글에 영업시간 정보가 없어요') + (x.rating ? ` · ★ ${x.rating.toFixed(1)}` : '');
