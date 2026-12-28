@@ -283,7 +283,7 @@ function rTrip() {
   const t = T(); if (!t) { S.view = 'archive'; return render(); }
   if (S.tab === 'today' && !hasToday(t)) S.tab = 'map'; if (S.tab === 'budget' && t._ro) S.tab = 'map';
   const st = stat(t), nd = nDays(t), dd = dday(t), cl = t._c, mem = cl ? cl.members.length : 0;
-  $('#thead').innerHTML = `<div><span class="lbl">MY TRAVEL PLAN${dd ? ' · ' + dd : ''}</span><h1><span class="emo"${S._vtHero ? ' style="view-transition-name:trip-hero"' : ''}>${h(t.emoji)}</span>${S.tab === 'plan' ? '<span class="px">a little plan.</span>' : h(t.name)}<span class="badge ${st}">${inTrip(t) ? '여행 중' : STL[st]}</span></h1><div class="tmeta"><span>${ic('pin')}${h(t.place || t.name)}</span><span>${ic('cal')}${h(range(t))}</span>${t.people.length ? `<span>${h(t.people.join(' · '))}</span>` : ''}${t._ro ? `<span class="pubtag ro">${ic('eye')}보기 전용</span>` : `<button class="ib" data-a="editTrip" aria-label="여행 정보 수정">${ic('edit')}</button>`}${t.pub && !t._ro ? `<span class="pubtag">${ic('globe')}공개 중</span>` : ''}<button class="btn sm ${mem > 1 ? '' : 'ghost'} sharebtn" data-a="share">${mem > 1 ? `<span class="mems">${cl.members.slice(0, 4).map(u => avatar(cl.info[u])).join('')}</span>함께 ${mem}명` : t._ro ? `${ic('user')}고치려면 로그인` : `${ic(cl ? 'cloud' : 'users')}${cl ? '초대·공개' : '함께 편집'}`}</button></div></div><div class="stats"><div><strong><span data-count="${t.places.length}">0</span><small>곳</small></strong><span>담아둔 장소</span></div><div><strong><span data-count="${t.places.filter(p => p.visited).length}">0</span><small>곳</small></strong><span>방문한 장소</span></div><div><strong><span data-count="${nd}">0</span><small>일</small></strong><span>우리의 여정</span></div></div><div class="wx" id="wx"></div>`;
+  $('#thead').innerHTML = `<div><span class="lbl">MY TRAVEL PLAN${dd ? ' · ' + dd : ''}</span><h1><span class="emo"${S._vtHero ? ' style="view-transition-name:trip-hero"' : ''}>${h(t.emoji)}</span>${S.tab === 'plan' ? '<span class="px">a little plan.</span>' : h(t.name)}<span class="badge ${st}">${inTrip(t) ? '여행 중' : STL[st]}</span></h1><div class="tmeta"><span>${ic('pin')}${h(t.place || t.name)}</span><span>${ic('cal')}${h(range(t))}</span>${t.people.length ? `<span>${h(t.people.join(' · '))}</span>` : ''}${t._ro ? `<span class="pubtag ro">${ic('eye')}보기 전용</span>` : `<button class="ib" data-a="editTrip" aria-label="여행 정보 수정">${ic('edit')}</button>`}${t.pub && !t._ro ? `<span class="pubtag">${ic('globe')}공개 중</span>` : ''}<button class="btn sm ${mem > 1 ? '' : 'ghost'} sharebtn" data-a="${t._ro && !C.user ? 'signin' : 'share'}">${mem > 1 ? `<span class="mems">${cl.members.slice(0, 4).map(u => avatar(cl.info[u])).join('')}</span>함께 ${mem}명` : t._ro ? `${ic('user')}${C.user ? '보기 전용이에요' : '로그인하고 고치기'}` : `${ic(cl ? 'cloud' : 'users')}${cl ? '함께하기·공유' : '함께 편집'}`}</button></div></div><div class="stats"><div><strong><span data-count="${t.places.length}">0</span><small>곳</small></strong><span>담아둔 장소</span></div><div><strong><span data-count="${t.places.filter(p => p.visited).length}">0</span><small>곳</small></strong><span>방문한 장소</span></div><div><strong><span data-count="${nd}">0</span><small>일</small></strong><span>우리의 여정</span></div></div><div class="wx" id="wx"></div>`;
   S._vtHero = false; fillWx(t);
   const tabs = $('#ttabs'); const prev = $('.ink', tabs); const pr = prev ? { l: prev.style.left, w: prev.style.width } : null;
   tabs.innerHTML = `<span class="ink"></span>` + TABS.filter(([k]) => (k !== 'today' || hasToday(t)) && (k !== 'budget' || !t._ro)).map(([k, l, i]) => `<button role="tab" aria-selected="${S.tab === k}" data-a="tab" data-k="${k}">${k === 'today' && inTrip(t) ? '<i class="ldot"></i>' : ic(i)}${l}${k === 'map' ? ` <small>${t.places.length}</small>` : k === 'book' && t.bookings.length ? ` <small>${t.bookings.length}</small>` : ''}</button>`).join('') + (t.link && /^https?:\/\//.test(t.link) ? `<a href="${h(t.link)}" target="_blank" rel="noopener">참고 링크 ${ic('link')}</a>` : '');
@@ -436,7 +436,7 @@ function tripForm(t) {
     e.preventDefault(); const v = id => $('#f_' + id).value.trim();
     t.name = v('name') || '새 여행'; t.en = v('en').toUpperCase(); t.emoji = v('emoji') || '✈️'; t.place = v('place'); t.start = v('start'); t.end = v('end') || v('start'); if (t.end && t.start && t.end < t.start) t.end = t.start;
     t.people = v('people').split(/[,·]/).map(s => s.trim()).filter(Boolean); t.color = v('color'); t.link = /^https?:\/\//.test(v('link')) ? v('link') : ''; t.wish = $('#f_wish').checked; t.center = ctr || CITIES[t.place] || t.center;
-    if (isNew) { t.id = uid(); t.created = Date.now(); if ($('#f_tpl').checked) PACK_TEMPLATE.forEach(([g, xs]) => xs.forEach(x => t.pack.push({ id: uid(), group: g, text: x, done: false }))); S.trips[t.id] = t; save(t); close(); open(t.id, 'map'); toast('새 여행 서랍을 만들었어요 ✦'); confetti(innerWidth / 2, innerHeight / 3, 90); }
+    if (isNew) { t.id = uid(); t.created = Date.now(); if ($('#f_tpl').checked) PACK_TEMPLATE.forEach(([g, xs]) => xs.forEach(x => t.pack.push({ id: uid(), group: g, text: x, done: false }))); S.trips[t.id] = t; save(t); close(); open(t.id, 'map'); if (C.user && C.db && friends().length) uploadTrip(t).then(() => { render(); toast('함께하는 사람과 바로 공유했어요 ✦'); }).catch(e => console.warn('auto', e)); toast('새 여행 서랍을 만들었어요 ✦'); confetti(innerWidth / 2, innerHeight / 3, 90); }
     else { save(t); close(); render(); }
   };
 }
@@ -570,11 +570,11 @@ document.addEventListener('click', e => {
     share: () => t && shareModal(t),
     upTrip: async () => { const tr = S.trips[id]; if (!tr || !C.user) return; b.disabled = true; b.textContent = '올리는 중…'; try { const nid = await uploadTrip(tr); render(); shareModal(S.trips[nid]); toast('클라우드에 올렸어요 · 초대 링크를 보내보세요 ✦'); confetti(innerWidth / 2, innerHeight / 3, 70); } catch (err) { console.warn(err); b.disabled = false; b.textContent = '다시 시도'; toast(err.code === 'permission-denied' ? 'Firestore 보안 규칙을 게시했는지 확인해주세요' : '올리지 못했어요 · 연결을 확인해주세요'); } },
     copy: () => copyText(b.dataset.v), copyRules: () => copyText(RULES, '규칙을 복사했어요 · Firestore 규칙 탭에 붙여넣어주세요'),
-    shareLink: () => navigator.share({ title: `${t.name} 여행 같이 짜요`, text: `여행서랍에서 ‘${t.name}’ 여행을 같이 보고 고쳐요 ✈️`, url: inviteLink(t) }).catch(() => { }),
-    newInvite: () => ask('초대 링크를 새로 만들까요? 예전 링크로는 더 이상 들어올 수 없어요. 이미 들어온 사람은 그대로예요.', async () => { const inv = rand(24); if (await tripRef(t, (fs, ref) => fs.updateDoc(ref, { invite: inv }))) { t._c.invite = inv; persist(); shareModal(t); toast('새 초대 링크를 만들었어요'); } }, '새로 만들기'),
-    kick: () => { const nm = (t._c.info[id] || {}).n || '이 사람'; ask(`${nm}님을 여행에서 내보낼까요?`, async () => { if (await tripRef(t, (fs, ref) => fs.updateDoc(ref, { members: fs.arrayRemove(id), ['memberInfo.' + id]: fs.deleteField(), ['joins.' + id]: fs.deleteField() }))) { t._c.members = t._c.members.filter(u => u !== id); persist(); render(); shareModal(t); toast('내보냈어요'); } }, '내보내기'); },
+    shareLink: () => navigator.share({ title: `${t.name} 여행 같이 짜요`, text: `여행서랍에서 ‘${t.name}’ 여행을 같이 보고 고쳐요 ✈️`, url: pubLink(t) }).catch(() => { }),
+    mailOff: () => { const m = b.dataset.v; ask(`${m} 등록을 뺄까요? 내 여행을 더 이상 고칠 수 없게 돼요.`, async () => { toast(await setMail(m, false) ? '등록을 뺐어요' : '지금은 처리할 수 없어요 · 연결을 확인해주세요'); render(); shareModal(S.trips[t.id] || t); }, '빼기'); },
+    kick: () => { const nm = (t._c.info[id] || {}).n || '이 사람', em = (t._c.info[id] || {}).e; ask(em ? `${nm}님을 내보낼까요? 내 여행 모두에서 빠지고, 이메일 등록도 지워져요.` : `${nm}님을 여행에서 내보낼까요?`, async () => { if (em) { const n = await setMail(em, false); render(); shareModal(S.trips[t.id] || t); toast(n ? '내보냈어요' : '지금은 처리할 수 없어요 · 연결을 확인해주세요'); return; } if (await tripRef(t, (fs, ref) => fs.updateDoc(ref, { members: fs.arrayRemove(id), ['memberInfo.' + id]: fs.deleteField(), ['joins.' + id]: fs.deleteField() }))) { t._c.members = t._c.members.filter(u => u !== id); persist(); render(); shareModal(t); toast('내보냈어요'); } }, '내보내기'); },
     openToday: () => open(id, 'today'),
-    copyPub: () => { const tr = S.trips[id]; if (tr) copyText(pubLink(tr), '공개 링크를 복사했어요 · 누구나 볼 수 있어요'); },
+    copyPub: () => { const tr = S.trips[id]; if (tr) copyText(pubLink(tr), tr.pub || tr._ro ? '링크를 복사했어요 · 누구나 볼 수 있어요' : '링크를 복사했어요 · 등록한 사람만 볼 수 있어요'); },
     pubAll: () => { const ts = list().filter(x => x._c && !x.pub); ask(`클라우드 여행 ${ts.length}개를 누구나 볼 수 있게 공개할까요? 예약 번호·예약 메모·예산·참고 링크·사진은 빼고 공개돼요.`, async () => { ts.forEach(x => { x.pub = true; save(x); }); await pushAll(); for (const x of ts) await syncPub(x.id, S.trips[x.id] || x); render(); toast(`여행 ${ts.length}개를 공개했어요 🌐`); }, '모두 공개'); },
     nextPhoto: () => { const p = pById(t, id); if (!p) return; p.phi = ((p.phi || 0) + 1) % 10; if (!t._ro) save(t); det(t); const el = $(`[data-ph="${CSS.escape(id)}"]`); if (el) { el.classList.remove('ph'); el.style.backgroundImage = ''; placePhoto(t, p).then(r => { if (r && el.isConnected) { el.style.backgroundImage = `url("${r.url}")`; el.classList.add('ph'); } }); } },
     optDay: () => optModal(t, +k), undoOpt: () => { if (!S.undo || S.undo.tid !== t.id) return; t.plan = S.undo.plan; const d = S.undo.d; S.undo = null; save(t); S.rday = d; tPlan(t); motion.after(); toast('원래 순서로 되돌렸어요'); },
@@ -724,20 +724,23 @@ async function cloudBoot() {
     try { C.db = fs.initializeFirestore(C.app, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) }); } catch (e) { C.db = fs.getFirestore(C.app); }
     C.auth = au.getAuth(C.app); startPub();
     au.getRedirectResult(C.auth).catch(authErr);
-    au.onAuthStateChanged(C.auth, u => { C.user = u; C.state = u ? 'on' : 'out'; C.asked = false; if (u) startSync(); else stopSync(); syncUI(true); joinPending(); });
+    au.onAuthStateChanged(C.auth, u => { C.user = u; C.state = u ? 'on' : 'out'; C.asked = false; if (u) startSync(); else stopSync(); syncUI(true); joinPending(); if (S.rendered && S.view === 'trip' && T() && T()._ro) softRender(); openPending(); });
   } catch (e) { console.warn(e); C.state = 'err'; C.err = '동기화 도구를 불러오지 못했어요 · 인터넷 연결을 확인해주세요'; syncUI(); }
   C.booting = false;
 }
 const inApp = () => /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp|BAND\/|; wv\)/i.test(navigator.userAgent);
 function inAppWarn() {
-  const url = location.href.split('#')[0] + (C.src === 'local' && fbConfig() ? '#setup=' + b64e(JSON.stringify(fbConfig())) : '');
-  modal(`<h2>다른 브라우저로 열어주세요<button type="button" class="ib" data-a="mclose" aria-label="닫기">${ic('x')}</button></h2><p style="margin:0">지금은 <b>카카오톡·인스타그램 같은 앱 안의 브라우저</b>예요. 구글이 이런 곳에서는 로그인을 막아서 동기화를 할 수 없어요.</p><ol class="steps"><li>오른쪽 위(또는 아래) <b>⋮ / 공유 메뉴</b>에서 <b>다른 브라우저로 열기</b>를 눌러요 (아이폰은 사파리, 안드로이드는 크롬)</li><li>열린 화면에서 ☁️ 버튼 → <b>구글로 로그인</b></li></ol><label>또는 이 주소를 복사해서 사파리·크롬에 붙여넣기<div class="quick"><input value="${h(url)}" readonly aria-label="사이트 주소"><button type="button" class="btn sm pri" data-a="copy" data-v="${h(url)}">${ic('copy')}복사</button></div></label>`);
+  const ua = navigator.userAgent, and = /Android/i.test(ua), base = location.href.split('#')[0], t = S.view === 'trip' && T();
+  const hash = C.src === 'local' && fbConfig() ? '#setup=' + b64e(JSON.stringify(fbConfig())) : t && (t._c || t._ro) ? '#t=' + t.id : '', url = base + hash;
+  const out = /KAKAOTALK/i.test(ua) ? 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url) : /Line\//i.test(ua) ? base + (base.includes('?') ? '&' : '?') + 'openExternalBrowser=1' + hash : and ? `intent://${base.replace(/^https?:\/\//, '')}#Intent;scheme=https;package=com.android.chrome;end` : '';
+  const nm = and ? '크롬' : '사파리';
+  modal(`<h2>${nm}에서 열어주세요<button type="button" class="ib" data-a="mclose" aria-label="닫기">${ic('x')}</button></h2><p style="margin:0">카카오톡 같은 앱 안에서는 구글이 로그인을 막아요. ${nm}에서 열면 바로 로그인할 수 있어요.</p>${out ? `<a class="btn pri bigout" href="${h(out)}">${ic('globe')}${nm}${and ? '으로' : '로'} 열기</a>` : ''}<details ${out ? '' : 'open'}><summary>${out ? '버튼이 안 되나요?' : '여는 방법'}</summary><p class="hint">화면의 ⋮ 또는 공유 메뉴에서 ‘다른 브라우저로 열기’를 누르거나, 아래 주소를 복사해 ${nm}에 붙여넣으세요.</p><div class="quick"><input value="${h(url)}" readonly aria-label="사이트 주소"><button type="button" class="btn sm" data-a="copy" data-v="${h(url)}">${ic('copy')}복사</button></div></details>`);
 }
 async function signIn() {
   if (inApp()) { inAppWarn(); return; }
   if (!C.auth) { if (!fbConfig()) { setupModal(); return; } toast('연결 준비 중이에요. 잠시 뒤 다시 눌러주세요'); cloudBoot(); return; }
   const p = new C.au.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
-  try { await C.au.signInWithPopup(C.auth, p); }
+  try { C.justIn = true; await C.au.signInWithPopup(C.auth, p); if ($('#modal .loginm')) close(); }
   catch (e) {
     const c = e.code || '';
     if (/popup-blocked|operation-not-supported|web-storage-unsupported/.test(c)) { try { await C.au.signInWithRedirect(C.auth, p); } catch (e2) { authErr(e2); } }
@@ -758,9 +761,42 @@ function signOutFlow() {
     applyPub(); go('archive'); render(); toast('로그아웃했어요');
   }, '로그아웃');
 }
-function stopSync() { if (C.unsub) { C.unsub(); C.unsub = null; } }
+function stopSync() { if (C.unsub) { C.unsub(); C.unsub = null; } if (C.unsubE) { C.unsubE(); C.unsubE = null; } clearTimeout(C.mailT); }
+/* 이메일로 함께하기: 만든 사람이 등록해 둔 이메일로 로그인하면 여행에 자동으로 들어가요 */
+const mailOf = u => ((u && u.email) || '').toLowerCase();
+const myTrips = () => list().filter(t => t._c && C.user && t._c.owner === C.user.uid);
+const friends = () => [...new Set(myTrips().flatMap(t => t._c.emails || []))];
+function watchMail() {
+  const { fs } = C, me = C.user.uid, mail = C.user.email; if (!mail) return; const busy = C.joining = C.joining || new Set();
+  if (C.unsubE) C.unsubE(); clearTimeout(C.mailT);
+  C.unsubE = fs.onSnapshot(fs.query(fs.collection(C.db, 'trips'), fs.where('emails', 'array-contains', mail)), { includeMetadataChanges: true }, async snap => {
+    if (snap.metadata.fromCache) return;
+    if (C.oldRules !== false) { C.oldRules = false; const sm = $('#modal .share'); if (sm && S.trips[sm.dataset.id]) shareModal(S.trips[sm.dataset.id]); }
+    let n = 0;
+    for (const d of snap.docs) {
+      if ((d.data().members || []).includes(me) || busy.has(d.id)) continue; busy.add(d.id);
+      try { await fs.updateDoc(d.ref, { members: fs.arrayUnion(me), ['memberInfo.' + me]: { ...myInfo(), e: mail } }); n++; } catch (e) { console.warn('join', e); } finally { busy.delete(d.id); }
+    }
+    if (n) { C.justIn = false; if ($('#modal .roinfo')) close(); toast(`이제 여행 ${n}개를 함께 고칠 수 있어요 ✦`); confetti(innerWidth / 2, innerHeight / 3, 110); }
+    else if (C.justIn) { C.justIn = false; setTimeout(() => { const t = T(); if (C.user && S.view === 'trip' && t && t._ro && !$('#modal').innerHTML) shareModal(t); }, 2500); }
+  }, e => {
+    C.unsubE = null; if (e.code !== 'permission-denied') return;
+    // 예전 보안 규칙이면 새 규칙이 게시될 때까지 가끔 다시 확인해요
+    if (!C.oldRules) { C.oldRules = true; const sm = $('#modal .share'); if (sm && S.trips[sm.dataset.id]) shareModal(S.trips[sm.dataset.id]); }
+    C.mailT = setTimeout(() => { if (C.user) watchMail(); }, 12000);
+  });
+}
+async function setMail(mail, on) {
+  const { fs } = C, ts = myTrips(); let ok = 0;
+  for (const t of ts) {
+    const ids = on ? [] : t._c.members.filter(u => u !== t._c.owner && ((t._c.info[u] || {}).e || '') === mail), up = { emails: on ? fs.arrayUnion(mail) : fs.arrayRemove(mail) };
+    if (ids.length) { up.members = fs.arrayRemove(...ids); ids.forEach(u => { up['memberInfo.' + u] = fs.deleteField(); }); }
+    try { await fs.updateDoc(fs.doc(C.db, 'trips', t.id), up); ok++; const c = S.trips[t.id] && S.trips[t.id]._c; if (c) { c.emails = on ? [...new Set([...(c.emails || []), mail])] : (c.emails || []).filter(x => x !== mail); if (ids.length) c.members = c.members.filter(u => !ids.includes(u)); } } catch (e) { console.warn('mail', e); }
+  }
+  persist(); return ok;
+}
 function startSync() {
-  stopSync(); const { fs } = C, me = C.user.uid;
+  stopSync(); const { fs } = C, me = C.user.uid; watchMail();
   C.unsub = fs.onSnapshot(fs.query(fs.collection(C.db, 'trips'), fs.where('members', 'array-contains', me)), snap => {
     let changed = false;
     snap.docChanges().forEach(ch => {
@@ -768,7 +804,7 @@ function startSync() {
       if (ch.type === 'removed') { if (loc && loc._c) { delete S.trips[id]; delete C.base[id]; C.dirty.delete(id); changed = true; toast(`‘${loc.name}’ 여행이 삭제됐거나 더 이상 함께하지 않아요`); } return; }
       if (ch.doc.metadata.hasPendingWrites) return;
       const d = ch.doc.data(), remote = norm(Object.assign(clone(d.trip || {}), { id }));
-      const meta = { owner: d.owner, members: d.members || [], info: d.memberInfo || {}, invite: d.invite || '', by: d.updatedBy || '' };
+      const meta = { owner: d.owner, members: d.members || [], info: d.memberInfo || {}, invite: d.invite || '', emails: d.emails || [], by: d.updatedBy || '' };
       const next = loc && C.dirty.has(id) && C.base[id] ? norm(merge3(C.base[id], strip(loc), strip(remote))) : remote;
       C.base[id] = strip(remote); next.id = id; next._c = meta;
       const diff = !loc || !same(strip(loc), strip(next));
@@ -811,14 +847,14 @@ async function pushAll() {
 }
 async function uploadTrip(t) {
   const { fs } = C, me = C.user.uid, oldId = t.id, id = 't' + rand(19), invite = rand(24);
-  const tr = strip(t); tr.id = id; const info = { [me]: myInfo() };
-  await fs.setDoc(fs.doc(C.db, 'trips', id), { owner: me, members: [me], memberInfo: info, joins: {}, invite, trip: tr, updatedAt: fs.serverTimestamp(), updatedBy: me });
-  const nt = norm(clone(tr)); nt._c = { owner: me, members: [me], info, invite, by: me };
+  const tr = strip(t); tr.id = id; const info = { [me]: myInfo() }, emails = friends();
+  await fs.setDoc(fs.doc(C.db, 'trips', id), { owner: me, members: [me], memberInfo: info, joins: {}, invite, emails, trip: tr, updatedAt: fs.serverTimestamp(), updatedBy: me });
+  const nt = norm(clone(tr)); nt._c = { owner: me, members: [me], info, invite, emails, by: me };
   delete S.trips[oldId]; S.trips[id] = nt; C.base[id] = strip(nt); if (S.cur === oldId) S.cur = id;
   saveBase(); persist(); return id;
 }
 async function uploadAll() {
-  const ts = list().filter(t => !t._c); if (!ts.length || !C.user) return;
+  const ts = list().filter(t => !t._c && !t._ro); if (!ts.length || !C.user) return;
   toast(`여행 ${ts.length}개를 올리는 중…`); let n = 0;
   for (const t of ts) { try { await uploadTrip(t); n++; } catch (e) { console.warn(e); } }
   render(); toast(n === ts.length ? `여행 ${n}개를 클라우드에 올렸어요 ✦` : `${n}/${ts.length}개만 올렸어요 · 보안 규칙과 연결을 확인해주세요`); if (n) confetti(innerWidth / 2, innerHeight / 3, 90);
@@ -826,7 +862,7 @@ async function uploadAll() {
 function askUpload() {
   if (!C.user || C.asked) return; C.asked = true;
   const k = 'td.asked.' + C.user.uid; try { if (localStorage.getItem(k)) return; } catch (e) { return; }
-  const ts = list().filter(t => !t._c); if (!ts.length) return; localStorage.setItem(k, '1');
+  const ts = list().filter(t => !t._c && !t._ro); if (!ts.length) return; localStorage.setItem(k, '1');
   setTimeout(() => { if ($('#modal').innerHTML) return; ask(`이 브라우저에 있는 여행 ${ts.length}개를 클라우드에 올릴까요? 올리면 폰·PC 어디서나 이어서 쓰고, 동행자를 초대할 수 있어요.`, uploadAll, '모두 올리기'); }, 700);
 }
 function linkIn(raw) {
@@ -876,22 +912,29 @@ function shareModal(t) {
   let body;
   if (!fbConfig()) body = `<p style="margin:0">폰·PC 동기화와 동행자 초대를 쓰려면 Firebase(구글의 무료 저장소)를 한 번 연결해야 해요. 10분 정도 걸려요.</p><div class="foot2"><button class="btn pri" data-a="setup">${ic('cloud')}동기화 설정하기</button></div>`;
   else if (C.state === 'loading' || !C.auth) body = '<p style="margin:0">연결하는 중이에요…</p>';
-  else if (t._ro) body = `<p style="margin:0">이 여행은 <b>보기 전용</b>으로 공개된 여행이에요${t._by ? ` (${h(t._by)}님이 공개)` : ''}. 고치려면 만든 사람에게 초대 링크를 받아 구글로 로그인해 주세요.</p><div class="foot2"><button type="button" class="btn sm" data-a="copyPub" data-id="${h(t.id)}">${ic('copy')}공개 링크 복사</button>${!C.user ? `<button type="button" class="btn sm pri" data-a="signin">${ic('user')}초대받았다면 구글로 로그인</button>` : ''}</div>`;
+  else if (t._ro) body = `<p style="margin:0">이 여행은 <b>보기 전용</b>으로 공개된 여행이에요${t._by ? ` (${h(t._by)}님이 공개)` : ''}. ${C.user ? '이 계정은 아직 함께 고치는 사람으로 등록되지 않았어요.' : '만든 사람이 내 이메일을 등록해 뒀다면, 구글로 로그인만 하면 바로 고칠 수 있어요.'}</p>${C.user ? `<div class="locbox roinfo" style="gap:8px;font-size:14px"><span>지금 로그인한 이메일</span><b>${h(C.user.email || '')}</b><span class="hint">만든 사람에게 이 이메일을 보내 등록해 달라고 하세요. 등록되면 화면이 자동으로 바뀌어요.</span><button type="button" class="btn sm pri" data-a="copy" data-v="${h(C.user.email || '')}" style="align-self:flex-start">${ic('copy')}이메일 복사</button></div>` : ''}<div class="foot2"><button type="button" class="btn sm" data-a="copyPub" data-id="${h(t.id)}">${ic('copy')}공개 링크 복사</button>${!C.user ? `<button type="button" class="btn sm pri" data-a="signin">${ic('user')}구글로 로그인</button>` : ''}</div>`;
   else if (!C.user) body = `<p style="margin:0">구글로 로그인하면 ‘${h(t.name)}’ 여행을 클라우드에 올리고 동행자를 초대할 수 있어요.</p><div class="foot2"><button class="btn pri" data-a="signin">${ic('user')}구글로 로그인</button></div>`;
-  else if (!t._c) body = `<p style="margin:0">‘${h(t.name)}’ 여행을 클라우드에 올리면 초대 링크가 생겨요. 링크를 받은 사람이 구글로 로그인하면 함께 보고 고칠 수 있어요.</p><p class="hint" style="margin:0">사진은 올라가지 않고 찍은 기기에만 남아요.</p><div class="foot2"><button class="btn pri" data-a="upTrip" data-id="${h(t.id)}">${ic('cloud')}올리고 초대 링크 만들기</button></div>`;
+  else if (!t._c) body = `<p style="margin:0">‘${h(t.name)}’ 여행을 클라우드에 올리면 동행자의 이메일을 등록하고 함께 고칠 수 있어요.</p><p class="hint" style="margin:0">사진은 올라가지 않고 찍은 기기에만 남아요.</p><div class="foot2"><button class="btn pri" data-a="upTrip" data-id="${h(t.id)}">${ic('cloud')}올리고 함께 편집하기</button></div>`;
   else {
-    const c = t._c, own = c.owner === C.user.uid, link = inviteLink(t);
-    body = `<div class="mlist">${c.members.map(u => { const i = c.info[u] || {}; return `<div class="mrow">${avatar(i)}<b>${h(i.n || '여행자')}</b>${u === c.owner ? '<span class="badge">만든 사람</span>' : ''}${u === C.user.uid ? '<span class="muted" style="font-size:13px">나</span>' : ''}${own && u !== c.owner ? `<button type="button" class="btn sm ghost" data-a="kick" data-id="${h(u)}" style="margin-left:auto">내보내기</button>` : ''}</div>`; }).join('')}</div>
-    <section class="pubbox"><label class="chk"><input type="checkbox" id="pubTg" ${t.pub ? 'checked' : ''}><span><b>누구나 볼 수 있게 공개</b><small>로그인 없이 사이트에서 볼 수 있어요. 고치기는 초대받은 사람만 할 수 있어요.</small></span></label>${t.pub ? `<div class="quick"><input value="${h(pubLink(t))}" readonly aria-label="공개 링크"><button type="button" class="btn sm" data-a="copyPub" data-id="${h(t.id)}">${ic('copy')}공개 링크</button></div>` : ''}<span class="hint">예약 번호·예약 메모·예산·정산·참고 링크·사진은 공개되지 않아요.</span></section>
-    <label>초대 링크 <span class="hint">함께 고칠 사람에게</span><div class="quick"><input value="${h(link)}" readonly aria-label="초대 링크"><button type="button" class="btn sm pri" data-a="copy" data-v="${h(link)}">${ic('copy')}복사</button></div></label>
-    <div class="foot2" style="justify-content:flex-start">${navigator.share ? `<button type="button" class="btn sm" data-a="shareLink">${ic('share')}카톡 등으로 보내기</button>` : ''}${own ? `<button type="button" class="btn sm ghost" data-a="newInvite">초대 링크 새로 만들기</button>` : ''}</div>
-    <p class="hint" style="margin:0">링크를 받은 사람은 구글로 로그인하면 바로 함께 고칠 수 있어요. 고친 내용은 몇 초 안에 서로의 화면에 나타나요. 링크가 퍼졌다면 ‘새로 만들기’로 예전 링크를 막아주세요. 사진은 각자 기기에만 남아요.</p>`;
+    const c = t._c, own = c.owner === C.user.uid, link = pubLink(t), info = u => c.info[u] || {}, joined = new Set(c.members.map(u => info(u).e).filter(Boolean)), wait = own ? (c.emails || []).filter(e => !joined.has(e)) : [], n = myTrips().length;
+    body = `<div class="mlist">${c.members.map(u => { const i = info(u); return `<div class="mrow">${avatar(i)}<div><b>${h(i.n || '여행자')}</b>${own && i.e ? `<small class="memail">${h(i.e)}</small>` : ''}</div>${u === c.owner ? '<span class="badge">만든 사람</span>' : ''}${u === C.user.uid ? '<span class="muted" style="font-size:13px">나</span>' : ''}${own && u !== c.owner ? `<button type="button" class="btn sm ghost" data-a="kick" data-id="${h(u)}" style="margin-left:auto">내보내기</button>` : ''}</div>`; }).join('')}${wait.map(e => `<div class="mrow wait">${avatar({ n: e })}<div><b class="memail1">${h(e)}</b><small class="memail">등록했어요 · 로그인을 기다리는 중</small></div><button type="button" class="btn sm ghost" data-a="mailOff" data-v="${h(e)}" style="margin-left:auto">빼기</button></div>`).join('')}</div>
+    ${own ? `<form id="mailForm"><label>함께 고칠 사람의 이메일<div class="quick"><input id="mailIn" type="email" inputmode="email" autocomplete="off" autocapitalize="none" placeholder="구글 로그인에 쓰는 이메일" required><button class="btn sm pri">${ic('plus')}등록</button></div></label><p class="hint" style="margin:6px 0 0">한 번만 등록하면 내 여행 ${n}개와 앞으로 만드는 여행을 모두 함께 고칠 수 있어요.</p></form>` : ''}
+    ${own && C.oldRules ? `<div class="locbox rulebox" style="gap:8px;font-size:14px"><b>처음 한 번만: 보안 규칙 바꾸기</b><span>이메일 등록을 쓰려면 Firebase 규칙을 새 걸로 바꿔야 해요.</span><ol class="steps"><li><button type="button" class="btn sm" data-a="copyRules">${ic('copy')}새 규칙 복사</button></li><li><a href="https://console.firebase.google.com/project/${h(encodeURIComponent((fbConfig() || {}).projectId || '_'))}/firestore/rules" target="_blank" rel="noopener">Firebase 규칙 화면 열기</a></li><li>있던 내용을 모두 지우고 붙여넣은 뒤 <b>게시</b></li></ol><span class="hint">게시하면 이 안내는 잠시 뒤 저절로 사라져요.</span></div>` : ''}
+    <label>보낼 링크<div class="quick"><input value="${h(link)}" readonly aria-label="보낼 링크"><button type="button" class="btn sm pri" data-a="copyPub" data-id="${h(t.id)}">${ic('copy')}복사</button></div></label>
+    <p class="hint" style="margin:0">${t.pub ? '누구에게나 이 링크 하나만 보내면 돼요. 그냥 열면 구경만 할 수 있고, 등록한 사람은 구글로 로그인하면 바로 고칠 수 있어요.' : '지금은 비공개라서, 등록한 사람이 구글로 로그인해야만 볼 수 있어요.'}</p>
+    ${navigator.share ? `<div class="foot2" style="justify-content:flex-start"><button type="button" class="btn sm" data-a="shareLink">${ic('share')}카톡 등으로 보내기</button></div>` : ''}
+    <section class="pubbox"><label class="chk"><input type="checkbox" id="pubTg" ${t.pub ? 'checked' : ''}><span><b>누구나 볼 수 있게 공개</b><small>로그인 없이 구경만 할 수 있어요. 예약 번호·예약 메모·예산·정산·참고 링크·사진은 공개되지 않아요.</small></span></label></section>`;
   }
   modal(head + body);
+  const mf = $('#mailForm'); if (mf) mf.onsubmit = async ev => {
+    ev.preventDefault(); const v = $('#mailIn').value.trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { toast('이메일을 다시 확인해주세요'); return; }
+    if (v === mailOf(C.user)) { toast('내 이메일은 등록하지 않아도 돼요'); return; }
+    const bt = $('button', mf); bt.disabled = true; const n = await setMail(v, true); toast(n ? `등록했어요 · 여행 ${n}개를 함께 고칠 수 있어요 ✦` : '등록하지 못했어요 · 인터넷 연결을 확인해주세요'); shareModal(S.trips[t.id] || t);
+  };
   const pt = $('#pubTg'); if (pt) pt.onchange = async () => { t.pub = pt.checked; save(t); pt.disabled = true; await pushAll(); if (!t.pub) await syncPub(t.id, t, true); else await syncPub(t.id, S.trips[t.id] || t); shareModal(S.trips[t.id] || t); render(); toast(t.pub ? '공개했어요 · 공개 링크를 복사해 보내보세요 🌐' : '공개를 껐어요'); };
 }
 function accountModal() {
-  const cfg = fbConfig(), local = list().filter(t => !t._c).length, cloud = list().filter(t => t._c).length;
+  const cfg = fbConfig(), local = list().filter(t => !t._c && !t._ro).length, cloud = list().filter(t => t._c).length;
   let sync;
   if (!cfg) sync = `<p style="margin:0">지금은 이 브라우저에만 저장돼요. Firebase를 연결하면 폰·PC 어디서나 같은 서랍을 열고, 동행자와 함께 고칠 수 있어요.</p><div class="foot2" style="justify-content:flex-start"><button class="btn pri" data-a="setup">${ic('cloud')}동기화 설정하기</button></div>`;
   else if (C.state === 'loading' || (!C.auth && C.state !== 'err')) sync = '<p style="margin:0">연결하는 중…</p>';
@@ -909,8 +952,9 @@ service cloud.firestore {
       function me() { return request.auth.uid; }
       function isMember() { return signedIn() && me() in resource.data.members; }
       function isOwner() { return signedIn() && me() == resource.data.owner; }
+      function invited() { return signedIn() && request.auth.token.email_verified == true && request.auth.token.email in resource.data.emails; }
       function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
-      allow read: if isMember();
+      allow read: if isMember() || invited();
       allow create: if signedIn()
         && request.resource.data.owner == me()
         && request.resource.data.members == [me()]
@@ -927,6 +971,12 @@ service cloud.firestore {
           && changed().hasOnly(['members', 'memberInfo', 'joins'])
           && request.resource.data.joins[me()] == resource.data.invite
           && request.resource.data.joins.diff(resource.data.joins).affectedKeys().hasOnly([me()])
+          && request.resource.data.memberInfo.diff(resource.data.memberInfo).affectedKeys().hasOnly([me()])
+          && request.resource.data.members.hasAll(resource.data.members)
+          && request.resource.data.members.size() == resource.data.members.size() + 1
+          && me() in request.resource.data.members)
+        || (invited() && !(me() in resource.data.members)
+          && changed().hasOnly(['members', 'memberInfo'])
           && request.resource.data.memberInfo.diff(resource.data.memberInfo).affectedKeys().hasOnly([me()])
           && request.resource.data.members.hasAll(resource.data.members)
           && request.resource.data.members.size() == resource.data.members.size() + 1
@@ -1411,7 +1461,7 @@ function applyPub() {
   }
   if (ch) { if (!S.trips[S.cur]) S.cur = list()[0]?.id || null; softRender(); }
 }
-function openPending() { const id = C.openT; if (id && S.trips[id]) { C.openT = null; open(id); } }
+function openPending() { const id = C.openT; if (id && S.trips[id]) { C.openT = null; if ($('#modal .loginm')) close(); open(id); } else if (id && C.pubDocs && C.state === 'out' && !C.askedT && !$('#modal').innerHTML) { C.askedT = true; modal(`<div class="loginm"></div><h2>로그인하면 볼 수 있어요<button type="button" class="ib" data-a="mclose" aria-label="닫기">${ic('x')}</button></h2><p style="margin:0">공개하지 않은 여행이에요. 등록된 이메일의 구글 계정으로 로그인하면 바로 열려요.</p><div class="foot2"><button class="btn pri" data-a="signin">${ic('user')}구글로 로그인</button></div>`); } }
 async function syncPub(id, tr, force) {
   if (!C.user || !C.db) return; const { fs } = C, ref = fs.doc(C.db, 'pub', id);
   try { if (tr && tr.pub) await fs.setDoc(ref, { trip: pubCopy(tr), by: myInfo().n, updatedAt: fs.serverTimestamp() }); else if (force || (C.pubDocs && C.pubDocs[id])) await fs.deleteDoc(ref); return true; }

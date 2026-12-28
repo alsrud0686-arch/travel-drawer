@@ -6,10 +6,11 @@ service cloud.firestore {
       function me() { return request.auth.uid; }
       function isMember() { return signedIn() && me() in resource.data.members; }
       function isOwner() { return signedIn() && me() == resource.data.owner; }
+      function invited() { return signedIn() && request.auth.token.email_verified == true && request.auth.token.email in resource.data.emails; }
       function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
       // 초대받은 사람만 읽기
-      allow read: if isMember();
+      allow read: if isMember() || invited();
 
       // 내 여행 올리기
       allow create: if signedIn()
@@ -32,6 +33,13 @@ service cloud.firestore {
           && changed().hasOnly(['members', 'memberInfo', 'joins'])
           && request.resource.data.joins[me()] == resource.data.invite
           && request.resource.data.joins.diff(resource.data.joins).affectedKeys().hasOnly([me()])
+          && request.resource.data.memberInfo.diff(resource.data.memberInfo).affectedKeys().hasOnly([me()])
+          && request.resource.data.members.hasAll(resource.data.members)
+          && request.resource.data.members.size() == resource.data.members.size() + 1
+          && me() in request.resource.data.members)
+        // 만든 사람이 등록해 둔 이메일로 로그인하면 들어오기
+        || (invited() && !(me() in resource.data.members)
+          && changed().hasOnly(['members', 'memberInfo'])
           && request.resource.data.memberInfo.diff(resource.data.memberInfo).affectedKeys().hasOnly([me()])
           && request.resource.data.members.hasAll(resource.data.members)
           && request.resource.data.members.size() == resource.data.members.size() + 1

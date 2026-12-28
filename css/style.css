@@ -838,3 +838,9 @@ a.kv:hover{border-color:var(--ink)}
 .fpat button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
 .fc12{align-self:flex-start}
 .fc12 i{width:16px;height:16px;border-radius:3px;background:var(--c);border:1px solid color-mix(in srgb,var(--ink) 35%,transparent)}
+/* 이메일로 함께하기 */
+.mrow .memail{display:block;font-size:12px;color:var(--mute);font-weight:400;overflow-wrap:anywhere}
+.mrow .memail1{overflow-wrap:anywhere}
+.mrow.wait .av{opacity:.5}
+.rulebox{border-color:var(--warn)}
+.bigout{justify-content:center;min-height:52px;font-size:17px}
