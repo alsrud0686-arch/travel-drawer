@@ -1652,7 +1652,9 @@ function fitSay(t, text) {
     u.keys.forEach(([d, n]) => { const b = u.b[d] && u.b[d][n]; if (b) { if (!isObj(t.fits[d])) t.fits[d] = {}; t.fits[d][n] = clone(b); } else if (isObj(t.fits[d])) delete t.fits[d][n]; });
     S.fundo = null; save(t); return reply('방금 바꾼 걸 되돌렸어요', 0, true);
   }
-  const W = a => a.length ? a : r.who.length ? r.who : [S.fwho], D = a => a.length ? a : r.days.length ? r.days : [S.fday];
+  // 이름·날짜를 옷보다 먼저 말한 적이 없을 때만 문장 끝의 이름·날짜를 써요. 아니면 지금 고른 사람·날짜예요
+  const aw = r.acts.some(a => a.who.length), ad = r.acts.some(a => a.days.length);
+  const W = a => a.length ? a : r.who.length && !aw ? r.who : [S.fwho], D = a => a.length ? a : r.days.length && !ad ? r.days : [S.fday];
   if (r.acts.concat({ days: r.days }).some(a => a.days.some(d => d < 1 || d > nd))) return reply(`그 날짜는 이 여행에 없어요. DAY 1부터 DAY ${nd}까지 있어요`);
   const keys = new Map(), touch = (d, n) => keys.set(d + '|' + n, [d, n]), done = new Map(), near = [], add = (d, n, x) => { const k = n; if (!done.has(k)) done.set(k, { days: new Set(), xs: new Set() }); done.get(k).days.add(d); done.get(k).xs.add(x); };
   let slot = null, miss = '';
