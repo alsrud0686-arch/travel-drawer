@@ -1547,7 +1547,11 @@ async function loadHours(t, id) { toast('영업시간 불러오는 중…'); con
 const PX = window.TDPix;
 const FDEF = { hat: { s: 'none', c: 'black' }, scarf: { s: 'none', c: 'cream' }, outer: { s: 'none', c: 'char' }, top: { s: 'tee', c: 'white' }, bottom: { s: 'jeans', c: 'denim' }, shoes: { s: 'sneak', c: 'white' }, bag: { s: 'none', c: 'black' } };
 const FK = { hat: 'hat', scarf: 'scarf', outer: 'out', top: 'top', bottom: 'bot', shoes: 'shoe', bag: 'bag' };
-const PATN = { stripe: '줄무늬', vstripe: '세로줄', check: '체크' };
+const PATN = { stripe: '줄무늬', vstripe: '세로줄', check: '체크', nordic: '노르딕', dot: '도트', argyle: '아가일', flower: '꽃무늬', leopard: '호피', camo: '카모' };
+const FPAT = [['plain', '민무늬'], ['cable', '꽈배기'], ['stripe', '가로줄'], ['vstripe', '세로줄'], ['check', '체크'], ['nordic', '노르딕'], ['dot', '도트'], ['argyle', '아가일'], ['flower', '꽃무늬'], ['leopard', '호피'], ['camo', '카모']];
+const TEX = ['hat', 'scarf', 'outer', 'top', 'bottom'];
+const patC2 = (pat, x) => pat === 'leopard' ? PX.PAL.choco[1] : pat === 'camo' ? PX.PAL.forest[1] : lightHex(x) ? (pat === 'flower' ? PX.PAL.pink[1] : PX.PAL.navy[1]) : PX.PAL.cream[1];
+const baseHex = v => PX.okHex(v.hex) ? v.hex : (PX.PAL[v.c] || PX.PAL.gray)[1];
 const FLOOR = ['lav', 'lime', 'sky'];
 const fitPeople = t => t.people.length ? t.people : ['나'];
 const fitLook = (t, n) => { const v = t.looks[n]; if (v === 'm' || v === 's') return v; const ps = fitPeople(t); return ps.includes('승호') ? (n === '승호' ? 's' : 'm') : ps.indexOf(n) % 2 ? 's' : 'm'; };
@@ -1558,7 +1562,8 @@ function fitOf(t, raw) {
   for (const [k] of PX.SLOTS) { let v = raw && raw[k]; if (isObj(v) && v.i) { const it = clItem(t, v.i); v = it && it.slot === k ? it : null; } o[k] = isObj(v) && PX.STY[k].some(x => x[0] === v.s) ? { s: v.s, c: v.c, hex: v.hex, c2: v.c2, pat: v.pat, tx: v.tx } : FDEF[k]; }
   return o;
 }
-const fitName = (t, k, v) => { if (v.i) { const it = clItem(t, v.i); return it ? it.name : ''; } return v.s === 'none' ? '' : `${(PX.PAL[v.c] || PX.PAL.gray)[0]} ${v.pat && PATN[v.pat] ? PATN[v.pat] + ' ' : ''}${PX.styName(k, v.s)}`; };
+const fitDress = (t, raw) => !!raw && fitOf(t, raw).top.s === 'dress';
+const fitName = (t, k, v) => { if (v.i) { const it = clItem(t, v.i); return it ? it.name : ''; } return v.s === 'none' ? '' : `${PX.okHex(v.hex) ? PX.colorName(v.hex) : (PX.PAL[v.c] || PX.PAL.gray)[0]} ${v.pat && PATN[v.pat] ? PATN[v.pat] + ' ' : ''}${PX.styName(k, v.s)}`; };
 const fitIcon = it => PX.svg('s', { ...FDEF, [it.slot]: { s: it.s, c: it.c, hex: it.hex, c2: it.c2, pat: it.pat, tx: it.tx } }, FK[it.slot]);
 function fitTips(t, d, w) {
   const dt = dayDate(t, d), x = w && dt && w[iso(dt)]; if (!x) return [];
@@ -1566,9 +1571,10 @@ function fitTips(t, d, w) {
   const wet = (x.code >= 51 && x.code <= 67) || (x.code >= 80 && x.code <= 82) || x.code >= 95, snow = (x.code >= 71 && x.code <= 77) || x.code === 85 || x.code === 86;
   fitPeople(t).forEach(n => {
     const raw = fitRaw(t, d, n); if (!raw) return; const o = fitOf(t, raw);
-    const v = ({ longpad: 4, coat: 3, shortpad: 3, wind: 1.5 }[o.outer.s] || 0) + ({ knit: 2, cardi: 1.5, hood: 1.5, shirt: 1, tee: .5 }[o.top.s] || 0) + (o.scarf.s === 'scarf' ? .5 : 0) + (['beanie', 'muff'].includes(o.hat.s) ? .5 : 0);
+    const v = ({ longpad: 4, shortpad: 3, coat: 3.5, shortcoat: 2.5, longfleece: 2.5, shortfleece: 2, wind: 1.5 }[o.outer.s] || 0) + ({ knit: 2, cardi: 1.5, hood: 1.5, knitzip: 2, hoodzip: 1.5, sweat: 1.5, dress: 1, shirt: 1, tee: .5 }[o.top.s] || 0) + (o.scarf.s === 'scarf' ? .5 : 0) + (['beanie', 'muff'].includes(o.hat.s) ? .5 : 0);
     if (v < need) out.push(`${n}: ${o.outer.s === 'none' && need >= 3 ? '아우터가 없어요! 추울 수 있어요' : '조금 얇아요. 한 겹 더 챙겨요'}`);
     else if (avg >= 20 && v >= 4) out.push(`${n}: 더울 수 있어요. 한 겹 벗어도 돼요`);
+    if (need >= 3 && o.bottom.s === 'shorts' && o.top.s !== 'dress') out.push(`${n}: 반바지는 추울 수 있어요`);
     if (snow && !['boots', 'fur', 'longfur'].includes(o.shoes.s)) out.push(`${n}: 눈길이라 부츠가 좋아요`);
   });
   if (wet) out.push('비 소식이 있어요. 우산 챙겨요');
@@ -1577,7 +1583,7 @@ function fitTips(t, d, w) {
 }
 function fitPackList(t, n) {
   const m = new Map();
-  for (let d = 1; d <= nDays(t); d++) { const raw = fitRaw(t, d, n); if (!raw) continue; for (const [k] of PX.SLOTS) { const v = isObj(raw[k]) ? raw[k] : FDEF[k], nm = fitName(t, k, v); if (!nm) continue; const id = k + '|' + (v.i || [v.s, v.c, v.pat || ''].join('|')), e = m.get(id); if (e) e.n++; else m.set(id, { nm, n: 1, slot: k, o: fitOf(t, raw)[k] }); } }
+  for (let d = 1; d <= nDays(t); d++) { const raw = fitRaw(t, d, n); if (!raw) continue; for (const [k] of PX.SLOTS) { if (k === 'bottom' && fitDress(t, raw)) continue; const v = isObj(raw[k]) ? raw[k] : FDEF[k], nm = fitName(t, k, v); if (!nm) continue; const id = k + '|' + (v.i || [v.s, v.hex || v.c, v.pat || '', (v.pat && v.c2) || ''].join('|')), e = m.get(id); if (e) e.n++; else m.set(id, { nm, n: 1, slot: k, o: fitOf(t, raw)[k] }); } }
   const ord = PX.SLOTS.map(x => x[0]); return [...m.values()].sort((a, b) => ord.indexOf(a.slot) - ord.indexOf(b.slot));
 }
 function fitDaysHTML(t) {
@@ -1587,7 +1593,7 @@ function fitDaysHTML(t) {
 }
 function fitEdHTML(t) {
   const d = S.fday, ps = fitPeople(t), n = S.fwho, raw = fitRaw(t, d, n), k = S.fslot, cur = (raw && isObj(raw[k]) && raw[k]) || FDEF[k], tips = fitTips(t, d, S.fwx), dt = dayDate(t, d);
-  const names = PX.SLOTS.map(([s]) => raw ? fitName(t, s, isObj(raw[s]) ? raw[s] : FDEF[s]) : '').filter(Boolean);
+  const names = PX.SLOTS.map(([s]) => raw && !(s === 'bottom' && fitDress(t, raw)) ? fitName(t, s, isObj(raw[s]) ? raw[s] : FDEF[s]) : '').filter(Boolean);
   const cl = t.closet.filter(x => x.slot === k && PX.STY[k].some(y => y[0] === x.s));
   const stage = `<div class="fstage ${FLOOR[(d - 1) % 3]}">${ps.map(p => `<button class="fbig ${fitRaw(t, d, p) ? '' : 'no'}" data-a="fitWho" data-k="${h(p)}" aria-pressed="${p === n}">${PX.svg(fitLook(t, p), fitOf(t, fitRaw(t, d, p)))}<span>${h(p)}</span></button>`).join('')}</div>`;
   const tip = tips.length ? `<ul class="ftip">${tips.map(x => `<li>${h(x)}</li>`).join('')}</ul>` : '';
@@ -1596,18 +1602,28 @@ function fitEdHTML(t) {
   return top + stage + `<p class="fwear">${names.length ? `<b>${h(n)}</b> ${h(names.join(' · '))}` : `<b>${h(n)}</b> 옷을 골라 입혀주세요`}<button class="flook" data-a="fitLook">머리 바꾸기</button></p>${tip}${fitChatHTML(t)}
   <div class="fslots" role="group" aria-label="옷 종류">${PX.SLOTS.map(([s, l]) => `<button data-a="fitSlot" data-k="${s}" aria-pressed="${s === k}">${l}</button>`).join('')}</div>
   <div class="fsty">${PX.STY[k].map(([s, l]) => `<button class="chip" data-a="fitSty" data-k="${s}" aria-pressed="${!!raw && !cur.i && cur.s === s}">${l}</button>`).join('')}</div>
-  ${!cur.i && cur.s === 'none' ? '' : `<div class="fcol" role="group" aria-label="색">${Object.entries(PX.PAL).map(([c, [l, x]]) => `<button data-a="fitCol" data-k="${c}" aria-pressed="${!!raw && !cur.i && cur.c === c}" aria-label="${l}" title="${l}" style="--c:${x}"></button>`).join('')}</div>`}
+  ${k === 'bottom' && fitDress(t, raw) ? '<p class="hint" style="margin:0">지금 원피스를 입고 있어요. 하의를 고르면 원피스 대신 티셔츠로 바뀌어요.</p>' : ''}${!cur.i && cur.s === 'none' ? '' : `${fitPatHTML(t, k, cur, !!raw)}<div class="fcol" role="group" aria-label="색">${Object.entries(PX.PAL).map(([c, [l, x]]) => `<button data-a="fitCol" data-k="${c}" aria-pressed="${!!raw && !cur.i && (fitC2(k, cur) ? cur.c2 === x : !cur.hex && cur.c === c)}" aria-label="${l}" title="${l}" style="--c:${x}"></button>`).join('')}</div>${fitHexHTML(t, cur, !!raw)}`}
   <div class="fcl"><div class="fclh"><b>사진으로 만든 옷</b><button class="btn sm pri" data-a="fitPhoto">${ic('photo')}옷 사진 넣기</button></div>${cl.length ? `<div class="fits">${cl.map(x => `<div class="fit1"><button class="fitb" draggable="true" data-fit="${h(x.id)}" data-a="fitWear" data-id="${h(x.id)}" aria-pressed="${cur.i === x.id}">${fitIcon(x)}<span>${h(x.name)}</span></button><button class="fitx" data-a="fitDel" data-id="${h(x.id)}" aria-label="${h(x.name)} 삭제">${ic('x')}</button></div>`).join('')}</div>` : `<p class="hint" style="margin:0">옷 사진을 넣으면 색과 무늬를 읽어 픽셀 옷으로 바꿔드려요. 사진은 저장하지 않아요.</p>`}</div>`;
+}
+const hasPat = v => !!v && !v.i && !!PATN[v.pat];
+const fitC2 = (k, v) => S.fc2 && TEX.includes(k) && hasPat(v);
+function fitPatHTML(t, k, cur, on) {
+  if (!TEX.includes(k)) return ''; const it = cur.i && clItem(t, cur.i), s = it ? it.s : cur.s, p = it ? (it.tx ? '' : it.pat || (s === 'knit' ? 'cable' : 'plain')) : cur.pat || (s === 'knit' ? 'cable' : 'plain');
+  return `<div class="fpat" role="group" aria-label="무늬">${FPAT.filter(x => x[0] !== 'cable' || s === 'knit').map(([v, l]) => `<button data-a="fitPat" data-k="${v}" aria-pressed="${on && p === v}">${l}</button>`).join('')}</div>${hasPat(cur) ? `<div class="seg fc12" role="group" aria-label="색 바꿀 곳"><button data-a="fitC12" data-k="1" aria-pressed="${!S.fc2}"><i style="--c:${baseHex(cur)}"></i>옷 색</button><button data-a="fitC12" data-k="2" aria-pressed="${!!S.fc2}"><i style="--c:${PX.okHex(cur.c2) ? cur.c2 : '#888888'}"></i>무늬 색</button></div>` : ''}`;
+}
+function fitHexHTML(t, cur, on) {
+  const it = cur.i && clItem(t, cur.i), x = fitC2(S.fslot, cur) ? cur.c2 : it ? it.hex : PX.okHex(cur.hex) ? cur.hex : (PX.PAL[cur.c] || PX.PAL.gray)[1], v = PX.okHex(x) ? x : '#9a979f';
+  return `<div class="fhex${on && PX.okHex(cur.hex) ? ' on' : ''}"><label class="fpick" title="색 직접 고르기"><input type="color" id="fcPick" value="${v}" aria-label="색 직접 고르기"><span>직접 고르기</span></label><label class="fcode"><span>색상코드</span><input id="fcHex" value="${v.toUpperCase()}" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="색상코드"></label></div>`;
 }
 function fitPackHTML(t) {
   const ls = fitPeople(t).map(n => [n, fitPackList(t, n)]), tot = ls.reduce((a, x) => a + x[1].length, 0);
   return `<header class="feh"><h3>코디로 짐 싸기</h3>${tot && !t._ro ? `<button class="btn sm" data-a="fitPack">${ic('check')}준비물에 넣기</button>` : ''}</header>${tot ? `<div class="fpk">${ls.filter(x => x[1].length).map(([n, l]) => `<section><h4>${h(n)} <small>${l.length}개</small></h4><ul>${l.map(x => `<li>${fitIcon({ ...x.o, slot: x.slot })}<span>${h(x.nm)}</span>${x.n > 1 ? `<em>${x.n}일</em>` : ''}</li>`).join('')}</ul></section>`).join('')}</div>` : '<p class="hint" style="margin:0">날마다 입을 옷을 고르면 챙길 옷이 여기에 모여요. 같은 옷은 한 번만 세요.</p>'}`;
 }
 function fitDraw(t, pop) {
-  const a = document.activeElement, fk = a && a.dataset && a.closest('.fitg') ? [a.dataset.a, a.dataset.k, a.dataset.id] : null, sc = ['.fdays', '.fslots'].map(q => $(q)?.scrollLeft || 0);
+  const a = document.activeElement, fk = a && a.dataset && a.closest('.fitg') ? [a.dataset.a, a.dataset.k, a.dataset.id] : null, sc = ['.fdays', '.fslots', '.fpat'].map(q => $(q)?.scrollLeft || 0);
   const q0 = $('#fcIn'), qv = q0 && q0.value, qf = q0 && q0 === a;
   $('.fdays').innerHTML = fitDaysHTML(t); $('.fed').innerHTML = fitEdHTML(t); $('.fpack').innerHTML = fitPackHTML(t);
-  ['.fdays', '.fslots'].forEach((q, i) => { const e = $(q); if (e) e.scrollLeft = sc[i]; });
+  ['.fdays', '.fslots', '.fpat'].forEach((q, i) => { const e = $(q); if (e) e.scrollLeft = sc[i]; });
   if ($('#fcIn')) { if (qv) $('#fcIn').value = qv; if (qf) $('#fcIn').focus({ preventScroll: true }); const l = $('.fclog'); if (l) l.scrollTop = l.scrollHeight; }
   if (pop) (pop === true ? $$('.fbig[aria-pressed=true] .pxc') : $$('.fbig').filter(x => pop.includes(x.dataset.k)).map(x => $('.pxc', x))).forEach(x => x && x.classList.add('hop'));
   if (fk) $$(`.fitg [data-a="${fk[0]}"]`).find(x => x.dataset.k === fk[1] && x.dataset.id === fk[2])?.focus({ preventScroll: true });
@@ -1620,13 +1636,16 @@ function tFit(t) {
   fitDraw(t); setTimeout(() => $('.fdays')?.classList.remove('in1'), 900);
   weather(t).then(w => { if (!w || S.fwx || S.fid !== t.id) return; S.fwx = w; if (S.view === 'trip' && S.tab === 'fit' && T() && T().id === t.id && $('.fitg')) fitDraw(T()); }).catch(() => { });
 }
-function fitSet(t, k, v, n = S.fwho) { const f = isObj(t.fits[S.fday]) ? t.fits[S.fday] : (t.fits[S.fday] = {}); if (!isObj(f[n])) f[n] = clone(FDEF); f[n][k] = v; save(t); fitDraw(t, true); }
+function fitSet(t, k, v, n = S.fwho) { const f = isObj(t.fits[S.fday]) ? t.fits[S.fday] : (t.fits[S.fday] = {}); if (!isObj(f[n])) f[n] = clone(FDEF); if (k === 'bottom' && fitDress(t, f[n])) f[n].top = clone(FDEF.top); f[n][k] = v; save(t); fitDraw(t, true); }
+const fitFlat = (t, c) => { const it = c.i && clItem(t, c.i); return clone(it ? { s: it.s, c: 'gray', hex: it.hex, c2: it.c2, pat: it.pat, tx: it.tx } : c.i ? FDEF[S.fslot] : c); };
 function fitActs(t, b, id, k) {
   const cur = () => { const r = fitRaw(t, S.fday, S.fwho); return (r && isObj(r[S.fslot]) && r[S.fslot]) || FDEF[S.fslot]; };
   return {
     fitDay: () => { S.fday = +k; fitDraw(t, true); }, fitWho: () => { S.fwho = k; fitDraw(t, true); }, fitSlot: () => { S.fslot = k; fitDraw(t); },
-    fitSty: () => { const c = cur(); fitSet(t, S.fslot, { s: k, c: c.c || FDEF[S.fslot].c }); },
-    fitCol: () => { const c = cur(), it = c.i && clItem(t, c.i); fitSet(t, S.fslot, { s: it ? it.s : c.s || FDEF[S.fslot].s, c: k }); },
+    fitSty: () => { const c = cur(); fitSet(t, S.fslot, { s: k, c: c.c || FDEF[S.fslot].c, ...(PX.okHex(c.hex) ? { hex: c.hex } : {}), ...(hasPat(c) ? { pat: c.pat, c2: c.c2 } : {}) }); },
+    fitPat: () => { const v = fitFlat(t, cur()); delete v.tx; if (PATN[k]) { v.c2 = hasPat(v) && !['leopard', 'camo', 'flower'].includes(k) && PX.okHex(v.c2) ? v.c2 : patC2(k, baseHex(v)); v.pat = k; } else { delete v.c2; delete v.pat; if (k === 'plain') v.pat = 'plain'; S.fc2 = 0; } fitSet(t, S.fslot, v); },
+    fitC12: () => { S.fc2 = k === '2' ? 1 : 0; fitDraw(t); },
+fitCol: () => { const v = fitFlat(t, cur()); if (fitC2(S.fslot, v)) v.c2 = PX.PAL[k][1]; else { v.c = k; delete v.hex; delete v.tx; } fitSet(t, S.fslot, v); },
     fitWear: () => { const it = clItem(t, id); if (it) fitSet(t, it.slot, { i: id }); },
     fitDel: () => { const it = clItem(t, id); if (it) ask(`‘${it.name}’을(를) 옷장에서 지울까요? 이 옷을 입힌 날은 기본 옷으로 바뀌어요.`, () => { t.closet = t.closet.filter(x => x.id !== id); for (const d in t.fits) for (const n in t.fits[d]) if (isObj(t.fits[d][n]) && t.fits[d][n][it.slot]?.i === id) t.fits[d][n][it.slot] = clone(FDEF[it.slot]); save(t); fitDraw(t); }, '지우기'); },
     fitPrev: () => { const p = fitRaw(t, S.fday - 1, S.fwho); if (!p) return; if (!isObj(t.fits[S.fday])) t.fits[S.fday] = {}; t.fits[S.fday][S.fwho] = clone(p); save(t); fitDraw(t, true); },
@@ -1636,11 +1655,22 @@ function fitActs(t, b, id, k) {
     fitPhoto: () => fitPhotoForm(t), fitEx: () => fitSay(t, k), fitUndo: () => fitSay(t, '되돌려줘')
   };
 }
+/* 색 직접 고르기 · 색상코드 */
+document.addEventListener('change', e => {
+  const id = e.target.id; if (id !== 'fcPick' && id !== 'fcHex') return; const t = T(); if (!t || t._ro) return;
+  let x = e.target.value.trim().replace(/^#?/, '#').toLowerCase(); if (/^#[0-9a-f]{3}$/.test(x)) x = '#' + [...x.slice(1)].map(c => c + c).join('');
+  if (!PX.okHex(x)) { toast('색상코드는 #A3C1DA처럼 여섯 자리로 적어주세요'); fitDraw(t); return; }
+  const r = fitRaw(t, S.fday, S.fwho), v = fitFlat(t, (r && isObj(r[S.fslot]) && r[S.fslot]) || FDEF[S.fslot]), two = fitC2(S.fslot, v);
+  if (r && (two ? v.c2 : baseHex(v)) === x) return;
+  if (two) v.c2 = x; else { v.hex = x; delete v.tx; } fitSet(t, S.fslot, v);
+});
 /* 말로 입히기 */
 function fitChatHTML(t) {
   const lg = S.flog || [], o = fitPeople(t).find(n => n !== S.fwho), ex = ['하늘색 스웨터', '검정 롱패딩에 빨간 비니', o ? `둘 다 흰색 털부츠` : '체크 셔츠에 청바지'];
   return `<div class="fchat"><b>말로 입히기</b>${lg.length ? `<div class="fclog" role="log" aria-label="말로 입히기 대화">${lg.map((m, i) => `<p class="${m.me ? 'fcme' : 'fcbot'}">${h(m.t)}${!m.me && m.u && i === lg.length - 1 && S.fundo ? ' <button data-a="fitUndo">되돌리기</button>' : ''}</p>`).join('')}</div>` : `<div class="fcex">${ex.map(x => `<button data-a="fitEx" data-k="${h(x)}">${h(x)}</button>`).join('')}</div>`}<form id="fitChat"><input id="fcIn" maxlength="200" autocomplete="off" enterkeyhint="send" placeholder="${h(S.fwho)}에게 입힐 옷을 말해주세요" aria-label="입힐 옷 말하기"><button class="btn pri" type="submit" aria-label="입히기">${ic('up')}</button></form></div>`;
 }
+const hexOf = c => c[0] === '#' ? c : PX.PAL[c][1];
+const lightHex = x => { const n = parseInt(x.slice(1), 16); return (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 > 165; };
 function fitSay(t, text) {
   text = String(text || '').trim(); if (!text || t._ro) return;
   const nd = nDays(t), all = fitPeople(t), before = clone(t.fits);
@@ -1660,9 +1690,9 @@ function fitSay(t, text) {
   let slot = null, miss = '';
   if (r.clr && !r.acts.length) W([]).forEach(n => D([]).forEach(d => { if (fitRaw(t, d, n)) { touch(d, n); delete t.fits[d][n]; add(d, n, '코디 비우기'); } }));
   else if (r.prev) W([]).forEach(n => D([]).slice().sort((a, b) => a - b).forEach(d => { const p = d > 1 && fitRaw(t, d - 1, n); if (!p) { miss = '전날 고른 옷이 없어요'; return; } touch(d, n); if (!isObj(t.fits[d])) t.fits[d] = {}; t.fits[d][n] = clone(p); add(d, n, '전날 옷 그대로'); }));
-  const acts = r.acts.length || !(r.colors.length || r.pats.length) ? r.acts : [{ slot: S.fslot, s: '', c: r.colors[0], c2: r.colors[1], pat: r.pats[0], who: [], days: [] }];
+  const acts = r.acts.length || !(r.colors.length || r.pats.length || r.len) ? r.acts : [{ slot: r.len ? 'outer' : S.fslot, s: '', len: r.len, c: r.colors[0], c2: r.colors[1], pat: r.pats[0], who: [], days: [] }];
   for (const a of acts) {
-    const tex = ['top', 'outer', 'bottom'].includes(a.slot); slot = a.slot; if (a.near && !a.off && !near.some(x => x[0] === a.near)) near.push([a.near, PX.styName(a.slot, a.s)]);
+    const tex = TEX.includes(a.slot); slot = a.slot; if (a.near && !a.off && !near.some(x => x[0] === a.near)) near.push([a.near, PX.styName(a.slot, a.s)]);
     for (const n of W(a.who)) for (const d of D(a.days)) {
       if (a.off) {
         if (!['hat', 'scarf', 'outer', 'bag'].includes(a.slot)) { miss = '상의·하의·신발은 벗길 수 없어요. 다른 옷으로 바꿔주세요'; continue; }
@@ -1672,9 +1702,15 @@ function fitSay(t, text) {
       touch(d, n); const f = raw(d, n);
       if (a.i) { f[a.slot] = { i: a.i }; add(d, n, clItem(t, a.i).name); continue; }
       const old = isObj(f[a.slot]) ? f[a.slot] : FDEF[a.slot], it = old.i && clItem(t, old.i), os = it ? it.s : old.s;
-      const v = { s: a.s || (os && os !== 'none' ? os : PX.STY[a.slot].find(x => x[0] !== 'none')[0]), c: a.c || old.c || FDEF[a.slot].c };
-      const pat = tex ? a.pat : null;
-      if (pat && pat !== 'cable') { v.pat = pat; if (pat !== 'plain') v.c2 = PX.PAL[a.c2 || (['white', 'cream', 'beige', 'ice', 'yellow', 'pink', 'mint'].includes(v.c) ? 'navy' : 'cream')][1]; }
+      const v = { s: a.s || (os && os !== 'none' ? os : PX.STY[a.slot].find(x => x[0] !== 'none')[0]), c: (a.c && a.c[0] !== '#' && a.c) || old.c || FDEF[a.slot].c };
+      if (a.len) v.s = PX.setLen(v.s, a.len);
+      if (a.c ? a.c[0] === '#' : PX.okHex(old.hex)) v.hex = a.c || old.hex;
+      if (a.slot === 'bottom' && fitDress(t, f) && !acts.some(q => q.s === 'dress')) f.top = clone(FDEF.top);
+      let pat = tex ? a.pat : null;
+      if (pat === 'some' && !r.acts.length && hasPat(old) && a.c) { v.c = old.c; delete v.hex; if (PX.okHex(old.hex)) v.hex = old.hex; v.pat = old.pat; v.c2 = hexOf(a.c); pat = null; }
+      else if (pat === 'some') pat = 'nordic';
+      else if (!pat && !a.s && hasPat(old)) { v.pat = old.pat; v.c2 = a.c2 ? hexOf(a.c2) : old.c2; }
+      if (pat && pat !== 'cable') { if (!a.c && pat === 'leopard') { v.c = 'camel'; delete v.hex; } if (!a.c && pat === 'camo') { v.c = 'khaki'; delete v.hex; } v.pat = pat; if (pat !== 'plain') v.c2 = a.c2 ? hexOf(a.c2) : patC2(pat, baseHex(v)); }
       f[a.slot] = v; add(d, n, fitName(t, a.slot, v));
     }
   }
@@ -1694,7 +1730,7 @@ document.addEventListener('drop', e => { const x = S.fdrag && e.target.closest &
 document.addEventListener('dragend', () => { S.fdrag = null; });
 
 /* 옷 사진 → 픽셀 옷 */
-const FPAT = [['plain', '민무늬'], ['stripe', '가로줄'], ['vstripe', '세로줄'], ['check', '체크'], ['cable', '꽈배기']];
+
 function fitPhotoForm(t) {
   const q = { slot: S.fslot, s: '', pat: 'plain', mode: 'tpl', br: 0, bg: true, main: 0, box: [.08, .08, .84, .84] };
   const firstS = k => PX.STY[k].find(x => x[0] !== 'none')[0]; q.s = firstS(q.slot);
@@ -1703,7 +1739,7 @@ function fitPhotoForm(t) {
   const root = $('#fp'); let cv = null, R = null;
   const name = () => R ? `${PX.colorName(hexes()[q.main] || hexes()[0])} ${PX.styName(q.slot, q.s)}` : '';
   const hexes = () => R.pal.map(p => PX.lt(p.hex, q.br / 100));
-  const item = () => { const H = hexes(), it = { slot: q.slot, s: q.s, hex: H[q.main] || H[0], c2: H[q.main ? 0 : 1] || PX.dk(H[0], .3) }; if (texSlot()) { if (q.mode === 'photo') it.tx = { ...R.tx, p: H }; else if (q.pat !== 'cable') it.pat = q.pat; } return it; };
+  const item = () => { const H = hexes(), it = { slot: q.slot, s: q.s, hex: H[q.main] || H[0], c2: H[q.main ? 0 : 1] || PX.dk(H[0], .3) }; if (texSlot()) { if (q.mode === 'photo') it.tx = { ...R.tx, p: H }; else if (q.pat !== 'cable') { it.pat = q.pat; if (['leopard', 'camo', 'flower'].includes(q.pat) && R.pal.length < 2) it.c2 = patC2(q.pat, it.hex); } } return it; };
   const run = () => {
     const [x, y, w, hh] = q.box, sx = x * cv.width, sy = y * cv.height, sw = Math.max(4, w * cv.width), sh = Math.max(4, hh * cv.height), k = Math.min(1, 110 / Math.max(sw, sh));
     const c = Object.assign(document.createElement('canvas'), { width: Math.max(8, Math.round(sw * k)), height: Math.max(8, Math.round(sh * k)) }), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(cv, sx, sy, sw, sh, 0, 0, c.width, c.height);
