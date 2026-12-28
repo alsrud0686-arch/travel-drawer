@@ -340,7 +340,7 @@ function tPlan(t) {
 }
 function col(t, d) {
   const items = t.plan.filter(x => x.day === d), nd = nDays(t), dt = dayDate(t, d);
-  return `<section class="dcol" style="--i:${d - 1}" data-day="${d}" aria-label="DAY ${d} 일정"><header><div><h3 class="px">DAY ${d}</h3><small>${dt ? md(dt) + ' (' + WD[dt.getDay()] + ')' : ''} · ${items.length}개 일정</small></div><div class="dh"><button class="btn sm ghost" data-a="rday" data-k="${d}" aria-pressed="${S.rday === d}">${ic('route')}동선</button>${dayLine(t, d).length > 2 ? `<button class="ib" data-a="optDay" data-k="${d}" aria-label="DAY ${d} 동선 자동 정리" title="동선 자동 정리">${ic('sparkle')}</button>` : ''}</div></header><div class="dlist" data-day="${d}">${items.map((x, i) => { const p = x.place && pById(t, x.place); return `<article class="pc" data-id="${h(x.id)}"><div class="h"><span class="grip" aria-hidden="true">${ic('grip')}</span><span class="k">${i + 1}</span><input class="time" data-f="time" data-id="${h(x.id)}" value="${h(x.time)}" placeholder="시간" aria-label="시간"><button class="ib" data-a="editPlan" data-id="${h(x.id)}" aria-label="${h(x.title)} 자세히 수정">${ic('edit')}</button></div><input class="title" data-f="title" data-id="${h(x.id)}" value="${h(x.title || p?.name || '')}" placeholder="할 일" aria-label="할 일">${p ? `<p class="pl">${ic('pin', 'i', 'width:13px;height:13px')}${h(p.name)}</p>` : ''}${x.memo ? `<p class="m">${h(x.memo)}</p>` : ''}<div class="ctl"><button class="ib" data-a="up" data-id="${h(x.id)}" ${i === 0 ? 'disabled' : ''} aria-label="위로">${ic('up')}</button><button class="ib" data-a="down" data-id="${h(x.id)}" ${i === items.length - 1 ? 'disabled' : ''} aria-label="아래로">${ic('down')}</button><select data-f="mvday" data-id="${h(x.id)}" aria-label="날짜 이동">${Array.from({ length: nd }, (_, k) => `<option value="${k + 1}" ${k + 1 === d ? 'selected' : ''}>DAY ${k + 1}</option>`).join('')}</select></div></article>`; }).join('')}</div><div class="dadd">여기에 끌어놓으면 이 날에 담겨요<button class="btn sm ghost" data-a="addMemo" data-k="${d}">${ic('plus')}일정 추가</button></div></section>`;
+  return `<section class="dcol" style="--i:${d - 1}" data-day="${d}" aria-label="DAY ${d} 일정"><header><div><h3 class="px">DAY ${d}</h3><small>${dt ? md(dt) + ' (' + WD[dt.getDay()] + ')' : ''} · ${items.length}개 일정</small></div><div class="dh"><button class="btn sm ghost" data-a="rday" data-k="${d}" aria-pressed="${S.rday === d}">${ic('route')}동선</button>${dayLine(t, d).length > 2 ? `<button class="ib" data-a="optDay" data-k="${d}" aria-label="DAY ${d} 동선 자동 정리" title="동선 자동 정리">${ic('sparkle')}</button>` : ''}</div></header><div class="dlist" data-day="${d}">${items.map((x, i) => { const p = x.place && pById(t, x.place); return `<article class="pc" data-id="${h(x.id)}"><div class="h"><span class="grip" aria-hidden="true">${ic('grip')}</span><span class="k">${i + 1}</span><input class="time" data-f="time" data-id="${h(x.id)}" value="${h(x.time)}" placeholder="시간" aria-label="시간"><button class="ib" data-a="editPlan" data-id="${h(x.id)}" aria-label="${h(x.title)} 자세히 수정">${ic('edit')}</button></div><input class="title" data-f="title" data-id="${h(x.id)}" value="${h(x.title || p?.name || '')}" placeholder="할 일" aria-label="할 일">${p ? `<p class="pl">${ic('pin', 'i', 'width:13px;height:13px')}${h(p.name)}</p>` : ''}${x.memo ? `<p class="m">${h(x.memo)}</p>` : ''}${x.bk ? `<button class="bklink" data-a="tab" data-k="book">${ic('ticket', 'i', 'width:13px;height:13px')}${x.bkAdopt ? '예약과 연결됨' : '예약에서 자동으로 담김'}</button>` : ''}<div class="ctl"><button class="ib" data-a="up" data-id="${h(x.id)}" ${i === 0 ? 'disabled' : ''} aria-label="위로">${ic('up')}</button><button class="ib" data-a="down" data-id="${h(x.id)}" ${i === items.length - 1 ? 'disabled' : ''} aria-label="아래로">${ic('down')}</button><select data-f="mvday" data-id="${h(x.id)}" aria-label="날짜 이동">${Array.from({ length: nd }, (_, k) => `<option value="${k + 1}" ${k + 1 === d ? 'selected' : ''}>DAY ${k + 1}</option>`).join('')}</select></div></article>`; }).join('')}</div><div class="dadd">여기에 끌어놓으면 이 날에 담겨요<button class="btn sm ghost" data-a="addMemo" data-k="${d}">${ic('plus')}일정 추가</button></div></section>`;
 }
 function sortables(t) {
   if (!window.Sortable || t._ro) return;
@@ -555,8 +555,8 @@ document.addEventListener('click', e => {
     tday: () => { S.tday = +k; S.tdayPicked = true; tToday(t); motion.after(); },
     tdone: () => { const x = t.plan.find(y => y.id === id); if (!x) return; x.done = !x.done; const p = x.place && pById(t, x.place); if (x.done && p) p.visited = true; save(t); if (x.done) confetti(e.clientX, e.clientY, 36); tToday(t); },
     locate,
-    addBook: () => bookingForm(null, k), bkType: () => { S.bkType = k; tBook(t); motion.after(); }, editBook: () => bookingForm(t.bookings.find(x => x.id === id)),
-    delBook: () => { t.bookings = t.bookings.filter(x => x.id !== id); save(t); close(); render(); toast('예약을 지웠어요'); },
+    addBook: () => bookingForm(null, k), bkPlanAll: () => { let n = 0; t.bookings.forEach(b => { if (b.type !== '숙소' && !b.noPlan && !t.plan.some(x => x.bk === b.id) && ['added', 'linked', 'both'].includes(syncBkPlan(t, b, true))) n++; }); save(t); render(); toast(n ? `예약 ${n}건을 일정표에 넣었어요 ✦` : '넣을 예약이 없어요'); }, bkType: () => { S.bkType = k; tBook(t); motion.after(); }, editBook: () => bookingForm(t.bookings.find(x => x.id === id)),
+    delBook: () => { const n = t.plan.filter(x => x.bk === id).length; t.bookings = t.bookings.filter(x => x.id !== id); unlinkOrDrop(t, x => x.bk !== id); save(t); close(); render(); toast(n ? '예약을 지우고 일정표에서도 뺐어요' : '예약을 지웠어요'); },
     splitTg: () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'),
     fxManual: () => { const c = t.budget.cur, r = krwPer(c, t), u = r && r < .1 ? 1000 : r && r < 1 ? 100 : 1; modal(`<h2>환율 직접 정하기<button type="button" class="ib" data-a="mclose" aria-label="닫기">${ic('x')}</button></h2><form id="fxf"><label>${u.toLocaleString('ko-KR')} ${c}는 몇 원인가요?<input id="fxv" type="number" step="any" inputmode="decimal" min="0" value="${r ? +(r * u).toFixed(4) : ''}" required></label><p class="hint" style="margin:0">환전 영수증의 환율을 넣으면 실제로 쓴 돈과 더 가깝게 계산돼요. 이미 기록한 지출 금액은 바뀌지 않아요.</p><div class="foot2"><button type="button" class="btn ghost" data-a="mclose">취소</button><button class="btn pri">저장</button></div></form>`); $('#fxf').onsubmit = ev => { ev.preventDefault(); const v = +$('#fxv').value; if (!(v > 0)) return; t.budget.fx = Object.assign({}, t.budget.fx, { [c]: v / u }); save(t); close(); tBudget(t); motion.after(); }; },
     fxAuto: () => { if (t.budget.fx) delete t.budget.fx[t.budget.cur]; save(t); tBudget(t); motion.after(); },
@@ -1093,6 +1093,7 @@ function tBook(t) {
     : S.bkType === 'all' ? types.map(group).join('') : group(S.bkType);
   $('#tbody').innerHTML = `<div class="bookh"><div><span class="hint">MY BOOKINGS</span><h2>예약 모아보기</h2><span class="muted" style="font-size:14px">종류별로 필요한 정보만 담아요. 예약 번호는 누르면 복사돼요.</span></div><button class="btn pri" data-a="addBook" data-k="${S.bkType !== 'all' ? h(S.bkType) : ''}">${ic('plus')}예약 추가</button></div>
   ${types.length > 1 ? `<div class="bkf" role="tablist" aria-label="예약 종류">${[['all', '전체', '', t.bookings.length], ...types.map(k => [k, k, BK[k].e, cnt[k]])].map(([k, l, e, n]) => `<button class="chip" role="tab" data-a="bkType" data-k="${h(k)}" aria-pressed="${S.bkType === k}" aria-selected="${S.bkType === k}">${e ? e + ' ' : ''}${h(l)} <small>${n}</small></button>`).join('')}</div>` : ''}
+  ${(n => n ? `<div class="bkplan">${ic('cal')}<span>일정표에 아직 안 들어간 예약이 <b>${n}건</b> 있어요</span><button class="btn sm pri" data-a="bkPlanAll">일정표에 넣기</button></div>` : '')(t.bookings.filter(b => b.type !== '숙소' && !b.noPlan && inTripDay(t, b.date) && !t.plan.some(x => x.bk === b.id)).length)}
   <div class="bkbody">${body}</div>
   <section class="paper bookmemo" style="margin:22px 0 32px"><h2>예약 메모</h2><textarea id="booking" class="lined" placeholder="카드에 담기 애매한 예약 정보, 결제 내역, 연락처…" aria-label="예약 메모">${h(t.booking)}</textarea></section>`;
 }
@@ -1123,10 +1124,59 @@ function ticket(b, i) {
   return `<article class="tk ${s.c}" style="--i:${i}"><div class="tkl"><span class="tke">${s.e}</span>${main}${b.memo ? `<p>${h(b.memo)}</p>` : ''}</div>
   <div class="tkr"><span class="lbl">예약 번호</span>${b.code ? `<button class="code" data-a="copy" data-v="${h(b.code)}" aria-label="예약 번호 ${h(b.code)} 복사">${h(b.code)}${ic('copy', 'i', 'width:14px;height:14px')}</button>` : '<span class="muted">없음</span>'}${pr ? `<span class="tkp">${h(pr)}${b.cur && b.cur !== 'KRW' && T() && krwPer(b.cur, T()) ? `<small>≈ ${won(Math.round(b.price * krwPer(b.cur, T())))}</small>` : ''}</span>` : ''}${n != null && n >= 0 ? `<b class="tkdd px">${n ? 'D-' + n : 'TODAY'}</b>` : n != null ? (b.end && pd(b.end) >= today() ? '<b class="tkdd px">NOW</b>' : '<span class="tkdone">지난 예약</span>') : ''}<div class="tkb">${b.link && /^https?:\/\//.test(b.link) ? `<a class="ib" href="${h(b.link)}" target="_blank" rel="noopener" aria-label="예약 페이지 열기">${ic('link')}</a>` : ''}<button class="ib" data-a="editBook" data-id="${h(b.id)}" aria-label="예약 수정">${ic('edit')}</button></div></div></article>`;
 }
+/* ── 항공·교통 예약 → 일정표 ── */
+const tmin = s => { const m = String(s || '').match(/(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
+function insertByTime(t, it) {
+  const v = tmin(it.time); let idx = -1, last = -1;
+  t.plan.forEach((x, i) => { if (x.day !== it.day) return; last = i; if (idx < 0 && v != null) { const xv = tmin(x.time); if (xv != null && xv > v) idx = i; } });
+  if (idx < 0) idx = last >= 0 ? last + 1 : t.plan.length;
+  t.plan.splice(idx, 0, it);
+}
+function matchPlace(t, s, rail) {
+  const code = apt(s), nm = placeName(s).replace(/(국제)?(공항|역|터미널)$/, '').trim(); if (!nm && !code) return '';
+  const hub = rail ? /역|터미널|항|station|terminal|port/i : /공항|airport/i;
+  const c = t.places.filter(p => (code && (p.name + ' ' + (p.addr || '')).includes(code)) || (nm.length >= 2 && p.name.includes(nm) && (p.cat === '교통' || hub.test(p.name))));
+  c.sort((a, b) => hub.test(b.name) - hub.test(a.name)); return c[0] ? c[0].id : '';
+}
+function placeByName(t, s) { const n = String(s || '').trim(); if (n.length < 2) return ''; const p = t.places.find(p => p.name === n) || t.places.find(p => p.name.includes(n) || (p.name.length >= 2 && n.includes(p.name))); return p ? p.id : ''; }
+const inTripDay = (t, s) => { const d = pd(s); if (!d || !t.start) return 0; const n = Math.round((d - pd(t.start)) / 864e5) + 1; return n >= 1 && n <= nDays(t) ? n : 0; };
+const unlinkOrDrop = (t, keep) => { t.plan = t.plan.filter(x => { if (!x.bk || keep(x)) return true; if (x.bkAdopt) { delete x.bk; delete x.bkk; delete x.bkAdopt; return true; } return false; }); };
+function syncBkPlan(t, b, on) {
+  const had = t.plan.some(x => x.bk === b.id);
+  if (!on || b.type === '숙소') { unlinkOrDrop(t, x => x.bk !== b.id); return had ? 'removed' : ''; }
+  if (!t.start) return 'nodate';
+  const f = b.f || {}, e = BK[b.type].e, want = [], j = a => a.filter(Boolean).join(' · '), code = b.code && `예약번호 ${b.code}`;
+  const add = (k, ds, tm, title, place, memo) => { const day = inTripDay(t, ds); if (day) want.push({ k, day, time: tm || '', title, place: place || '', memo: memo || '' }); };
+  if (b.type === '항공' || b.type === '교통') {
+    const no = f.flight || f.number || '', fr = placeName(f.from), to = placeName(f.to), rail = b.type === '교통';
+    add('dep', b.date, b.time, `${e} ${fr && to ? `${fr} → ${to}` : b.title || b.type} 출발`, matchPlace(t, f.from, rail), j([no, code, f.terminal, f.seat && `좌석 ${f.seat}`]));
+    if (b.endTime) add('arr', b.end || b.date, b.endTime, `${e} ${to || b.title || '목적지'} 도착`, matchPlace(t, f.to, rail), j([no, f.bag && `수하물 ${f.bag}`]));
+  } else if (b.type === '렌터카') {
+    add('dep', b.date, b.time, `${e} 렌터카 인수`, placeByName(t, f.pickup) || placeByName(t, f.company), j([f.company, f.car, f.pickup, code]));
+    if (b.end || b.endTime) add('arr', b.end || b.date, b.endTime, `${e} 렌터카 반납`, placeByName(t, f.dropoff) || placeByName(t, f.company), j([f.dropoff, f.company]));
+  } else if (b.type === '식당') {
+    add('dep', b.date, b.time, `${e} ${bkTitle(b)}`, placeByName(t, b.title) || placeByName(t, b.where), j([`예약${f.guests ? ' ' + f.guests : ''}`, f.site, code]));
+  } else {
+    add('dep', b.date, b.time, `${e} ${bkTitle(b)}`, placeByName(t, b.title) || placeByName(t, b.where), j([f.guests, f.meet && `만나는 곳 ${f.meet}`, code]));
+  }
+  unlinkOrDrop(t, x => x.bk !== b.id || want.some(w => w.k === x.bkk));
+  let added = 0, linked = 0;
+  const place2 = (x, w) => { const moved = x.day !== w.day || (w.time && x.time !== w.time); x.day = w.day; if (w.time) x.time = w.time; if (moved) { t.plan = t.plan.filter(y => y !== x); insertByTime(t, x); } };
+  for (const w of want) {
+    const ex = t.plan.find(x => x.bk === b.id && x.bkk === w.k);
+    if (ex) { if (!ex.bkAdopt) Object.assign(ex, { title: w.title, place: w.place || ex.place || '', memo: w.memo }); place2(ex, w); continue; }
+    const wv = tmin(w.time), near = x => { const xv = tmin(x.time); return wv == null || xv == null || Math.abs(xv - wv) <= 90; };
+    const cand = w.place && t.plan.find(x => !x.bk && x.day === w.day && x.place === w.place && near(x));
+    if (cand) { Object.assign(cand, { bk: b.id, bkk: w.k, bkAdopt: true, memo: cand.memo && w.memo && !cand.memo.includes(w.memo) ? cand.memo + ' · ' + w.memo : cand.memo || w.memo }); place2(cand, w); linked++; continue; }
+    insertByTime(t, { id: uid(), day: w.day, time: w.time, title: w.title, place: w.place, memo: w.memo, bk: b.id, bkk: w.k }); added++;
+  }
+  return !want.length ? (had ? 'removed-out' : 'outside') : added && linked ? 'both' : added ? 'added' : linked ? 'linked' : 'updated';
+}
+const BKPN = { both: ' · 일정표에 넣고, 이미 있던 일정은 예약과 연결했어요', linked: ' · 일정표에 이미 있던 일정과 연결했어요', added: ' · 일정표에도 넣었어요', updated: ' · 일정표도 맞춰 고쳤어요', removed: ' · 일정표에서 뺐어요', 'removed-out': ' · 여행 기간 밖이라 일정표에서 뺐어요', outside: ' · 여행 기간 밖 날짜라 일정표엔 안 넣었어요', nodate: ' · 여행 날짜가 없어 일정표엔 못 넣었어요' };
 function bookingForm(b, type0) {
   const t = T(), isNew = !b, lc = t.budget.cur || guessCur(t);
   const d = clone(b || { id: uid(), type: BK[type0] ? type0 : '항공', title: '', code: '', date: t.start || '', time: '', end: '', endTime: '', where: '', link: '', memo: '', f: {} }); d.f = d.f || {};
-  const collect = () => { if (!$('#bf')) return; const v = k => ($('#b_' + k) ? $('#b_' + k).value.trim() : d[k] || ''); ['title', 'code', 'date', 'time', 'end', 'endTime', 'where', 'link', 'memo', 'price'].forEach(k => { if ($('#b_' + k)) d[k] = v(k); }); if ($('#b_cur')) d.cur = $('#b_cur').value; $$('#bf [data-f]').forEach(el => { d.f[el.dataset.f] = el.value.trim(); }); if ($('#b_exp')) d._exp = $('#b_exp').checked; };
+  const collect = () => { if (!$('#bf')) return; const v = k => ($('#b_' + k) ? $('#b_' + k).value.trim() : d[k] || ''); ['title', 'code', 'date', 'time', 'end', 'endTime', 'where', 'link', 'memo', 'price'].forEach(k => { if ($('#b_' + k)) d[k] = v(k); }); if ($('#b_cur')) d.cur = $('#b_cur').value; $$('#bf [data-f]').forEach(el => { d.f[el.dataset.f] = el.value.trim(); }); if ($('#b_exp')) d._exp = $('#b_exp').checked; if ($('#b_plan')) d._plan = $('#b_plan').checked; };
   const draw = () => {
     const s = BK[d.type], expOn = d._exp ?? (isNew || !!d.exp);
     const fld = ([k, l, ph, kind]) => `<label>${h(l)}<input data-f="${k}" value="${h(d.f[k] || '')}" placeholder="${h(ph || '')}"${kind === 'caps' ? ' autocapitalize="characters" spellcheck="false"' : kind === 'tel' ? ' type="tel" inputmode="tel"' : ''}></label>`;
@@ -1139,7 +1189,7 @@ function bookingForm(b, type0) {
     ${s.where ? `<label>${h(s.where[0])}<input id="b_where" value="${h(d.where)}" placeholder="${h(s.where[1])}"></label>` : ''}
     <label>예약 번호<input id="b_code" value="${h(d.code)}" placeholder="예약 번호나 확인 코드" autocapitalize="characters" spellcheck="false"></label>
     <div class="g2 bfp"><label>금액<input id="b_price" type="number" inputmode="decimal" min="0" step="any" value="${h(d.price || '')}" placeholder="선택"></label><label>통화<select id="b_cur"><option value="KRW" ${(d.cur || 'KRW') === 'KRW' ? 'selected' : ''}>KRW</option>${lc !== 'KRW' ? `<option value="${lc}" ${d.cur === lc ? 'selected' : ''}>${lc}</option>` : ''}</select></label></div>
-    <label class="chk"><input type="checkbox" id="b_exp" ${expOn ? 'checked' : ''}>${d.exp ? '예산의 지출 내역도 같이 고치기' : '금액이 있으면 예산의 지출 내역에도 넣기'}</label>
+    <label class="chk"><input type="checkbox" id="b_exp" ${expOn ? 'checked' : ''}>${d.exp ? '예산의 지출 내역도 같이 고치기' : '금액이 있으면 예산의 지출 내역에도 넣기'}</label>${d.type !== '숙소' ? `<label class="chk"><input type="checkbox" id="b_plan" ${(d._plan ?? !d.noPlan) ? 'checked' : ''}>${{ 항공: '출발·도착을', 교통: '출발·도착을', 렌터카: '인수·반납을' }[d.type] || '예약 시간을'} 일정표에도 넣기 <span class="hint">예약을 고치면 일정도 같이 바뀌어요</span></label>` : ''}
     <label>예약 페이지 링크<input id="b_link" type="url" value="${h(d.link)}" placeholder="https://"></label>
     <label>메모<textarea id="b_memo" style="min-height:70px" placeholder="환불 규정, 준비할 것…">${h(d.memo)}</textarea></label>
     <div class="foot2">${isNew ? '' : `<button type="button" class="btn ghost del" data-a="delBook" data-id="${h(d.id)}">예약 삭제</button>`}<button type="button" class="btn ghost" data-a="mclose">취소</button><button class="btn pri" type="submit">${isNew ? '담기' : '저장'}</button></div></form>`);
@@ -1159,6 +1209,7 @@ function bookingForm(b, type0) {
         if (!r) note = ' · 환율이 없어 지출에는 넣지 못했어요';
         else { let it = out.exp && t.budget.items.find(x => x.id === out.exp); if (!it) { it = { id: uid() }; t.budget.items.push(it); out.exp = it.id; } Object.assign(it, { label: bkTitle(out), amount: Math.round(out.price * r), cat: BEXP[out.type] || '기타', date: fd(pd(out.date) || today()) }); if (out.cur !== 'KRW') { it.cur = out.cur; it.orig = out.price; } else { delete it.cur; delete it.orig; } note = ' · 지출 내역에도 넣었어요'; }
       }
+      if (out.type !== '숙소') { const on = d._plan ?? !d.noPlan; if (!on) out.noPlan = true; note += BKPN[syncBkPlan(t, out, on)] || ''; } else if (t.plan.some(x => x.bk === out.id)) { syncBkPlan(t, out, false); note += BKPN.removed; }
       const ix = t.bookings.findIndex(x => x.id === out.id); if (ix >= 0) t.bookings[ix] = out; else t.bookings.push(out);
       save(t); close(); render(); toast((isNew ? '예약을 담았어요 ✦' : '저장했어요') + note);
     };
