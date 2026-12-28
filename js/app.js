@@ -572,7 +572,7 @@ document.addEventListener('click', e => {
     copy: () => copyText(b.dataset.v), copyRules: () => copyText(RULES, '규칙을 복사했어요 · Firestore 규칙 탭에 붙여넣어주세요'),
     shareLink: () => navigator.share({ title: `${t.name} 여행 같이 짜요`, text: `여행서랍에서 ‘${t.name}’ 여행을 같이 보고 고쳐요 ✈️`, url: pubLink(t) }).catch(() => { }),
     mailOff: () => { const m = b.dataset.v; ask(`${m} 등록을 뺄까요? 내 여행을 더 이상 고칠 수 없게 돼요.`, async () => { toast(await setMail(m, false) ? '등록을 뺐어요' : '지금은 처리할 수 없어요 · 연결을 확인해주세요'); render(); shareModal(S.trips[t.id] || t); }, '빼기'); },
-    kick: () => { const nm = (t._c.info[id] || {}).n || '이 사람', em = (t._c.info[id] || {}).e; ask(em ? `${nm}님을 내보낼까요? 내 여행 모두에서 빠지고, 이메일 등록도 지워져요.` : `${nm}님을 여행에서 내보낼까요?`, async () => { if (em) { const n = await setMail(em, false); render(); shareModal(S.trips[t.id] || t); toast(n ? '내보냈어요' : '지금은 처리할 수 없어요 · 연결을 확인해주세요'); return; } if (await tripRef(t, (fs, ref) => fs.updateDoc(ref, { members: fs.arrayRemove(id), ['memberInfo.' + id]: fs.deleteField(), ['joins.' + id]: fs.deleteField() }))) { t._c.members = t._c.members.filter(u => u !== id); persist(); render(); shareModal(t); toast('내보냈어요'); } }, '내보내기'); },
+    kick: () => { const nm = (t._c.info[id] || {}).n || '이 사람', em = mailOfUid(id); ask(em ? `${nm}님을 내보낼까요? 내 여행 모두에서 빠지고, 이메일 등록도 지워져요.` : `${nm}님을 여행에서 내보낼까요?`, async () => { if (em) { const n = await setMail(em, false); render(); shareModal(S.trips[t.id] || t); toast(n ? '내보냈어요' : '지금은 처리할 수 없어요 · 연결을 확인해주세요'); return; } if (await tripRef(t, (fs, ref) => fs.updateDoc(ref, { members: fs.arrayRemove(id), ['memberInfo.' + id]: fs.deleteField(), ['joins.' + id]: fs.deleteField() }))) { t._c.members = t._c.members.filter(u => u !== id); persist(); render(); shareModal(t); toast('내보냈어요'); } }, '내보내기'); },
     openToday: () => open(id, 'today'),
     copyPub: () => { const tr = S.trips[id]; if (tr) copyText(pubLink(tr), tr.pub || tr._ro ? '링크를 복사했어요 · 누구나 볼 수 있어요' : '링크를 복사했어요 · 등록한 사람만 볼 수 있어요'); },
     pubAll: () => { const ts = list().filter(x => x._c && !x.pub); ask(`클라우드 여행 ${ts.length}개를 누구나 볼 수 있게 공개할까요? 예약 번호·예약 메모·예산·참고 링크·사진은 빼고 공개돼요.`, async () => { ts.forEach(x => { x.pub = true; save(x); }); await pushAll(); for (const x of ts) await syncPub(x.id, S.trips[x.id] || x); render(); toast(`여행 ${ts.length}개를 공개했어요 🌐`); }, '모두 공개'); },
@@ -766,6 +766,8 @@ function stopSync() { if (C.unsub) { C.unsub(); C.unsub = null; } if (C.unsubE) 
 const mailOf = u => ((u && u.email) || '').toLowerCase();
 const myTrips = () => list().filter(t => t._c && C.user && t._c.owner === C.user.uid);
 const friends = () => [...new Set(myTrips().flatMap(t => t._c.emails || []))];
+// 초대 링크로 들어온 여행엔 이메일이 안 적혀 있어서, 다른 여행에 적힌 걸로 찾아요
+const mailOfUid = u => { for (const t of list()) { const e = t._c && t._c.info[u] && t._c.info[u].e; if (e) return e; } return ''; };
 function watchMail() {
   const { fs } = C, me = C.user.uid, mail = C.user.email; if (!mail) return; const busy = C.joining = C.joining || new Set();
   if (C.unsubE) C.unsubE(); clearTimeout(C.mailT);
@@ -787,9 +789,9 @@ function watchMail() {
   });
 }
 async function setMail(mail, on) {
-  const { fs } = C, ts = myTrips(); let ok = 0;
+  const { fs } = C, ts = myTrips(), who = new Set(ts.flatMap(t => t._c.members).filter(u => mailOfUid(u) === mail)); let ok = 0;
   for (const t of ts) {
-    const ids = on ? [] : t._c.members.filter(u => u !== t._c.owner && ((t._c.info[u] || {}).e || '') === mail), up = { emails: on ? fs.arrayUnion(mail) : fs.arrayRemove(mail) };
+    const ids = on ? [] : t._c.members.filter(u => u !== t._c.owner && who.has(u)), up = { emails: on ? fs.arrayUnion(mail) : fs.arrayRemove(mail) };
     if (ids.length) { up.members = fs.arrayRemove(...ids); ids.forEach(u => { up['memberInfo.' + u] = fs.deleteField(); }); }
     try { await fs.updateDoc(fs.doc(C.db, 'trips', t.id), up); ok++; const c = S.trips[t.id] && S.trips[t.id]._c; if (c) { c.emails = on ? [...new Set([...(c.emails || []), mail])] : (c.emails || []).filter(x => x !== mail); if (ids.length) c.members = c.members.filter(u => !ids.includes(u)); } } catch (e) { console.warn('mail', e); }
   }
@@ -916,7 +918,7 @@ function shareModal(t) {
   else if (!C.user) body = `<p style="margin:0">구글로 로그인하면 ‘${h(t.name)}’ 여행을 클라우드에 올리고 동행자를 초대할 수 있어요.</p><div class="foot2"><button class="btn pri" data-a="signin">${ic('user')}구글로 로그인</button></div>`;
   else if (!t._c) body = `<p style="margin:0">‘${h(t.name)}’ 여행을 클라우드에 올리면 동행자의 이메일을 등록하고 함께 고칠 수 있어요.</p><p class="hint" style="margin:0">사진은 올라가지 않고 찍은 기기에만 남아요.</p><div class="foot2"><button class="btn pri" data-a="upTrip" data-id="${h(t.id)}">${ic('cloud')}올리고 함께 편집하기</button></div>`;
   else {
-    const c = t._c, own = c.owner === C.user.uid, link = pubLink(t), info = u => c.info[u] || {}, joined = new Set(c.members.map(u => info(u).e).filter(Boolean)), wait = own ? (c.emails || []).filter(e => !joined.has(e)) : [], n = myTrips().length;
+    const c = t._c, own = c.owner === C.user.uid, link = pubLink(t), info = u => ({ ...(c.info[u] || {}), e: mailOfUid(u) }), joined = new Set(c.members.map(u => info(u).e).filter(Boolean)), wait = own ? (c.emails || []).filter(e => !joined.has(e)) : [], n = myTrips().length;
     body = `<div class="mlist">${c.members.map(u => { const i = info(u); return `<div class="mrow">${avatar(i)}<div><b>${h(i.n || '여행자')}</b>${own && i.e ? `<small class="memail">${h(i.e)}</small>` : ''}</div>${u === c.owner ? '<span class="badge">만든 사람</span>' : ''}${u === C.user.uid ? '<span class="muted" style="font-size:13px">나</span>' : ''}${own && u !== c.owner ? `<button type="button" class="btn sm ghost" data-a="kick" data-id="${h(u)}" style="margin-left:auto">내보내기</button>` : ''}</div>`; }).join('')}${wait.map(e => `<div class="mrow wait">${avatar({ n: e })}<div><b class="memail1">${h(e)}</b><small class="memail">등록했어요 · 로그인을 기다리는 중</small></div><button type="button" class="btn sm ghost" data-a="mailOff" data-v="${h(e)}" style="margin-left:auto">빼기</button></div>`).join('')}</div>
     ${own ? `<form id="mailForm"><label>함께 고칠 사람의 이메일<div class="quick"><input id="mailIn" type="email" inputmode="email" autocomplete="off" autocapitalize="none" placeholder="구글 로그인에 쓰는 이메일" required><button class="btn sm pri">${ic('plus')}등록</button></div></label><p class="hint" style="margin:6px 0 0">한 번만 등록하면 내 여행 ${n}개와 앞으로 만드는 여행을 모두 함께 고칠 수 있어요.</p></form>` : ''}
     ${own && C.oldRules ? `<div class="locbox rulebox" style="gap:8px;font-size:14px"><b>처음 한 번만: 보안 규칙 바꾸기</b><span>이메일 등록을 쓰려면 Firebase 규칙을 새 걸로 바꿔야 해요.</span><ol class="steps"><li><button type="button" class="btn sm" data-a="copyRules">${ic('copy')}새 규칙 복사</button></li><li><a href="https://console.firebase.google.com/project/${h(encodeURIComponent((fbConfig() || {}).projectId || '_'))}/firestore/databases/-default-/security/rules" target="_blank" rel="noopener">Firebase 규칙 화면 열기</a></li><li>있던 내용을 모두 지우고 붙여넣은 뒤 <b>게시</b></li></ol><span class="hint">게시하면 이 안내는 잠시 뒤 저절로 사라져요.</span></div>` : ''}
