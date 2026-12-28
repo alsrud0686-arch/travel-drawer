@@ -244,7 +244,7 @@ function render() {
   $$('.nav a').forEach(a => a.setAttribute('aria-current', (S.view === 'archive' && a.dataset.nav === 'archive') || (S.view === 'trip' && ((a.dataset.nav === 'plan' && S.tab === 'plan') || (a.dataset.nav === 'map' && S.tab !== 'plan'))) ? 'page' : 'false'));
   $('#v-archive').classList.toggle('hide', S.view !== 'archive'); $('#v-trip').classList.toggle('hide', S.view !== 'trip');
   if (!(S.view === 'trip' && S.tab === 'today') && S.geoW != null) stopGeo();
-  crumbs(); if (S.view === 'archive') rArchive(); else rTrip(); S.rendered = true; roLock(S.view === 'trip' && T());
+  crumbs(); if (S.view === 'archive') rArchive(); else rTrip(); S.rendered = true; roLock(S.view === 'trip' && T()); tkSync();
   document.title = S.view === 'trip' && T() ? `${T().name} · 여행서랍` : '여행서랍';
   motion.after();
 }
@@ -283,7 +283,7 @@ function rTrip() {
   const t = T(); if (!t) { S.view = 'archive'; return render(); }
   if (S.tab === 'today' && !hasToday(t)) S.tab = 'map'; if (S.tab === 'budget' && t._ro) S.tab = 'map';
   const st = stat(t), nd = nDays(t), dd = dday(t), cl = t._c, mem = cl ? cl.members.length : 0;
-  $('#thead').innerHTML = `<div><span class="lbl">MY TRAVEL PLAN${dd ? ' · ' + dd : ''}</span><h1><span class="emo"${S._vtHero ? ' style="view-transition-name:trip-hero"' : ''}>${h(t.emoji)}</span>${S.tab === 'plan' ? '<span class="px">a little plan.</span>' : h(t.name)}<span class="badge ${st}">${inTrip(t) ? '여행 중' : STL[st]}</span></h1><div class="tmeta"><span>${ic('pin')}${h(t.place || t.name)}</span><span>${ic('cal')}${h(range(t))}</span>${t.people.length ? `<span>${h(t.people.join(' · '))}</span>` : ''}${t._ro ? `<span class="pubtag ro">${ic('eye')}보기 전용</span>` : `<button class="ib" data-a="editTrip" aria-label="여행 정보 수정">${ic('edit')}</button>`}${t.pub && !t._ro ? `<span class="pubtag">${ic('globe')}공개 중</span>` : ''}<button class="btn sm ${mem > 1 ? '' : 'ghost'} sharebtn" data-a="${t._ro && !C.user ? 'signin' : 'share'}">${mem > 1 ? `<span class="mems">${cl.members.slice(0, 4).map(u => avatar(cl.info[u])).join('')}</span>함께 ${mem}명` : t._ro ? `${ic('user')}${C.user ? '보기 전용이에요' : '로그인하고 고치기'}` : `${ic(cl ? 'cloud' : 'users')}${cl ? '함께하기·공유' : '함께 편집'}`}</button></div></div><div class="stats"><div><strong><span data-count="${t.places.length}">0</span><small>곳</small></strong><span>담아둔 장소</span></div><div><strong><span data-count="${t.places.filter(p => p.visited).length}">0</span><small>곳</small></strong><span>방문한 장소</span></div><div><strong><span data-count="${nd}">0</span><small>일</small></strong><span>우리의 여정</span></div></div><div class="wx" id="wx"></div>`;
+  $('#thead').innerHTML = `<div><span class="lbl">MY TRAVEL PLAN${dd ? ' · ' + dd : ''}</span><h1><span class="emo"${S._vtHero ? ' style="view-transition-name:trip-hero"' : ''}>${h(t.emoji)}</span>${S.tab === 'plan' ? '<span class="px">a little plan.</span>' : h(t.name)}<span class="badge ${st}">${inTrip(t) ? '여행 중' : STL[st]}</span></h1><div class="tmeta"><span>${ic('pin')}${h(t.place || t.name)}</span><span>${ic('cal')}${h(range(t))}</span>${t.people.length ? `<span>${h(t.people.join(' · '))}</span>` : ''}${t._ro ? `<span class="pubtag ro">${ic('eye')}보기 전용</span>` : `<button class="ib" data-a="editTrip" aria-label="여행 정보 수정">${ic('edit')}</button>`}${t.pub && !t._ro ? `<span class="pubtag">${ic('globe')}공개 중</span>` : ''}<button class="btn sm ${mem > 1 ? '' : 'ghost'} sharebtn" data-a="${t._ro && !C.user ? 'signin' : 'share'}">${mem > 1 ? `<span class="mems">${cl.members.slice(0, 4).map(u => avatar(cl.info[u])).join('')}</span>함께 ${mem}명` : t._ro ? `${ic('user')}${C.user ? '보기 전용이에요' : '로그인하고 고치기'}` : `${ic(cl ? 'cloud' : 'users')}${cl ? '함께하기·공유' : '함께 편집'}`}</button>${tkBtn(t)}</div></div><div class="stats"><div><strong><span data-count="${t.places.length}">0</span><small>곳</small></strong><span>담아둔 장소</span></div><div><strong><span data-count="${t.places.filter(p => p.visited).length}">0</span><small>곳</small></strong><span>방문한 장소</span></div><div><strong><span data-count="${nd}">0</span><small>일</small></strong><span>우리의 여정</span></div></div><div class="wx" id="wx"></div>`;
   S._vtHero = false; fillWx(t);
   const tabs = $('#ttabs'); const prev = $('.ink', tabs); const pr = prev ? { l: prev.style.left, w: prev.style.width } : null;
   tabs.innerHTML = `<span class="ink"></span>` + TABS.filter(([k]) => (k !== 'today' || hasToday(t)) && (k !== 'budget' || !t._ro)).map(([k, l, i]) => `<button role="tab" aria-selected="${S.tab === k}" data-a="tab" data-k="${k}">${k === 'today' && inTrip(t) ? '<i class="ldot"></i>' : ic(i)}${l}${k === 'map' ? ` <small>${t.places.length}</small>` : k === 'book' && t.bookings.length ? ` <small>${t.bookings.length}</small>` : ''}</button>`).join('') + (t.link && /^https?:\/\//.test(t.link) ? `<a href="${h(t.link)}" target="_blank" rel="noopener">참고 링크 ${ic('link')}</a>` : '');
@@ -340,7 +340,7 @@ function tPlan(t) {
   if (S.addDay > nd) S.addDay = 1; if (S.rday > nd) S.rday = 1;
   $('#tbody').innerHTML = dayChips(t, false) + `<div class="plan-top"><span>${coarse ? '카드 왼쪽 손잡이를 꾹 눌러 끌면 순서와 날짜가 바뀌어요.' : '장소를 DAY로 끌어놓고, 카드 손잡이로 순서를 바꿔보세요. 시간과 제목은 바로 고쳐 쓸 수 있어요.'}</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" data-a="addDayCol">${ic('plus')}하루 늘리기</button><button class="btn" data-a="addMemo">${ic('plus')}메모 일정 추가</button></div></div><div class="board"><aside class="saved" aria-label="저장한 장소"><h3>저장한 장소 <small>${t.places.length}</small><button class="ib" data-a="addPlace" aria-label="새 장소 담기">${ic('plus')}</button></h3><div class="srch">${ic('search')}<input id="sq" placeholder="장소 검색" value="${h(S.sq)}" aria-label="일정에 담을 장소 검색"></div><label class="row" style="font-size:13px">+ 버튼으로 담을 날짜<select id="addDay" style="width:auto">${Array.from({ length: nd }, (_, i) => `<option value="${i + 1}" ${S.addDay == i + 1 ? 'selected' : ''}>DAY ${i + 1}</option>`).join('')}</select></label><div class="sl" id="savedList">${sps.map(p => `<div class="sp" data-place="${h(p.id)}"><div><span class="c">${h(p.cat)}</span><b>${h(p.name)}</b><small>${has(p) ? h(p.addr || (p.approx ? '대략 위치' : '위치 있음')) : '위치 미지정'}</small></div><button class="ib" data-a="addToDay" data-id="${h(p.id)}" aria-label="${h(p.name)} DAY ${S.addDay}에 담기">${ic('plus')}</button></div>`).join('') || '<p class="hint">장소 지도 탭에서 장소를 먼저 담아주세요.</p>'}</div></aside><div class="cols" id="cols">${Array.from({ length: nd }, (_, i) => col(t, i + 1)).join('')}</div></div>` + routeBox(t);
   if (typeof S.day === 'number') { const c = $(`.dcol[data-day="${S.day}"]`); c && c.scrollIntoView({ block: 'nearest', inline: 'start', behavior: reduced() ? 'auto' : 'smooth' }); }
-  sortables(t); rmap(t);
+  sortables(t); rmap(t); tkStamp();
 }
 function col(t, d) {
   const items = t.plan.filter(x => x.day === d), nd = nDays(t), dt = dayDate(t, d);
@@ -565,7 +565,7 @@ document.addEventListener('click', e => {
     packTemplate: () => { PACK_TEMPLATE.forEach(([g, xs]) => xs.forEach(x => t.pack.push({ id: uid(), group: g, text: x, done: false }))); save(t); tPack(t); motion.after(); },
     addPhoto: () => $('#photoFile').click(), cover: () => { t.cover = id; save(t); tNote(t); hydrate(); },
     rmPhoto: () => ask('이 사진을 여행에서 뺄까요? 이 브라우저에서도 지워져요.', async () => { t.photos = t.photos.filter(x => x !== id); if (t.cover === id) t.cover = t.photos[0] || ''; save(t); tNote(t); hydrate(); try { await idb.del(id); } catch (e) { } }, '빼기'),
-    delTrip: () => { const n = t.name, cl = t._c, own = cl && C.user && cl.owner === C.user.uid; close(); setTimeout(() => ask(cl ? (own ? `‘${n}’ 여행을 삭제할까요? 함께하는 사람들 화면에서도 사라지고 되돌릴 수 없어요.` : `‘${n}’ 여행에서 나갈까요? 내 화면에서만 사라지고, 다른 사람들은 계속 쓸 수 있어요.`) : `‘${n}’ 여행을 통째로 삭제할까요? 되돌릴 수 없어요. 먼저 백업해두면 안전해요.`, async () => { if (cl) { if (!C.user) { toast('구글로 로그인한 뒤 다시 시도해주세요'); return; } if (!await tripRef(t, async (fs, ref) => { if (own) { await fs.deleteDoc(fs.doc(C.db, 'pub', t.id)).catch(() => { }); await fs.deleteDoc(ref); } else await fs.updateDoc(ref, { members: fs.arrayRemove(C.user.uid) }); })) return; delete C.base[t.id]; C.dirty.delete(t.id); saveBase(); } t.photos.forEach(p => idb.del(p).catch(() => { })); delete S.trips[t.id]; S.cur = list()[0]?.id || null; save(); go('archive'); toast(cl && !own ? '여행에서 나왔어요' : '여행을 삭제했어요'); }, cl && !own ? '나가기' : '삭제'), 220); },
+    delTrip: () => { const n = t.name, cl = t._c, own = cl && C.user && cl.owner === C.user.uid; close(); setTimeout(() => ask(cl ? (own ? `‘${n}’ 여행을 삭제할까요? 함께하는 사람들 화면에서도 사라지고 되돌릴 수 없어요.` : `‘${n}’ 여행에서 나갈까요? 내 화면에서만 사라지고, 다른 사람들은 계속 쓸 수 있어요.`) : `‘${n}’ 여행을 통째로 삭제할까요? 되돌릴 수 없어요. 먼저 백업해두면 안전해요.`, async () => { if (cl) { if (!C.user) { toast('구글로 로그인한 뒤 다시 시도해주세요'); return; } if (!await tripRef(t, async (fs, ref) => { if (own) { await fs.deleteDoc(fs.doc(C.db, 'pub', t.id)).catch(() => { }); await tkPurge(t.id); await fs.deleteDoc(ref); } else await fs.updateDoc(ref, { members: fs.arrayRemove(C.user.uid) }); })) return; delete C.base[t.id]; C.dirty.delete(t.id); saveBase(); } t.photos.forEach(p => idb.del(p).catch(() => { })); delete S.trips[t.id]; S.cur = list()[0]?.id || null; save(); go('archive'); toast(cl && !own ? '여행에서 나왔어요' : '여행을 삭제했어요'); }, cl && !own ? '나가기' : '삭제'), 220); },
     account: accountModal, setup: setupModal, signin: () => signIn(), signout: signOutFlow, upAll: () => { close(); uploadAll(); }, install,
     share: () => t && shareModal(t),
     upTrip: async () => { const tr = S.trips[id]; if (!tr || !C.user) return; b.disabled = true; b.textContent = '올리는 중…'; try { const nid = await uploadTrip(tr); render(); shareModal(S.trips[nid]); toast('클라우드에 올렸어요 · 초대 링크를 보내보세요 ✦'); confetti(innerWidth / 2, innerHeight / 3, 70); } catch (err) { console.warn(err); b.disabled = false; b.textContent = '다시 시도'; toast(err.code === 'permission-denied' ? 'Firestore 보안 규칙을 게시했는지 확인해주세요' : '올리지 못했어요 · 연결을 확인해주세요'); } },
@@ -588,7 +588,7 @@ document.addEventListener('click', e => {
     fxManual: () => { const c = t.budget.cur, r = krwPer(c, t), u = r && r < .1 ? 1000 : r && r < 1 ? 100 : 1; modal(`<h2>환율 직접 정하기<button type="button" class="ib" data-a="mclose" aria-label="닫기">${ic('x')}</button></h2><form id="fxf"><label>${u.toLocaleString('ko-KR')} ${c}는 몇 원인가요?<input id="fxv" type="number" step="any" inputmode="decimal" min="0" value="${r ? +(r * u).toFixed(4) : ''}" required></label><p class="hint" style="margin:0">환전 영수증의 환율을 넣으면 실제로 쓴 돈과 더 가깝게 계산돼요. 이미 기록한 지출 금액은 바뀌지 않아요.</p><div class="foot2"><button type="button" class="btn ghost" data-a="mclose">취소</button><button class="btn pri">저장</button></div></form>`); $('#fxf').onsubmit = ev => { ev.preventDefault(); const v = +$('#fxv').value; if (!(v > 0)) return; t.budget.fx = Object.assign({}, t.budget.fx, { [c]: v / u }); save(t); close(); tBudget(t); motion.after(); }; },
     fxAuto: () => { if (t.budget.fx) delete t.budget.fx[t.budget.cur]; save(t); tBudget(t); motion.after(); },
     copySettle: () => copyText(settleText(t), '정산 내용을 복사했어요 · 카톡에 붙여넣어 보세요'),
-    ...fitActs(t, b, id, k),
+    ...fitActs(t, b, id, k), ...talkActs(t, b, id, k),
     export: exportAll, import: () => $('#importFile').click(), mapSettings
   };
   if (t && t._ro && S.view === 'trip' && !RO_OK.has(a) && A[a]) { toast('보기 전용이에요 · 초대받은 사람만 고칠 수 있어요'); return; }
@@ -761,7 +761,7 @@ function signOutFlow() {
     applyPub(); go('archive'); render(); toast('로그아웃했어요');
   }, '로그아웃');
 }
-function stopSync() { if (C.unsub) { C.unsub(); C.unsub = null; } if (C.unsubE) { C.unsubE(); C.unsubE = null; } clearTimeout(C.mailT); }
+function stopSync() { if (C.unsub) { C.unsub(); C.unsub = null; } if (C.unsubE) { C.unsubE(); C.unsubE = null; } clearTimeout(C.mailT); tkStop(); TK.id = null; TK.open = false; TK.auto = undefined; }
 /* 이메일로 함께하기: 만든 사람이 등록해 둔 이메일로 로그인하면 여행에 자동으로 들어가요 */
 const mailOf = u => ((u && u.email) || '').toLowerCase();
 const myTrips = () => list().filter(t => t._c && C.user && t._c.owner === C.user.uid);
@@ -810,7 +810,7 @@ function startSync() {
       const next = loc && C.dirty.has(id) && C.base[id] ? norm(merge3(C.base[id], strip(loc), strip(remote))) : remote;
       C.base[id] = strip(remote); next.id = id; next._c = meta;
       const diff = !loc || !same(strip(loc), strip(next));
-      if (diff || !same(loc._c, meta)) { S.trips[id] = next; changed = true; if (loc && diff && d.updatedBy && d.updatedBy !== me) C.lastBy = (meta.info[d.updatedBy] || {}).n; }
+      if (diff || !same(loc._c, meta)) { S.trips[id] = next; changed = true; if (loc && diff && d.updatedBy && d.updatedBy !== me) C.lastBy = tkWho(next, d.updatedBy, '동행자').n; }
       if (C.dirty.has(id) && same(strip(next), C.base[id])) C.dirty.delete(id);
     });
     saveBase();
@@ -828,16 +828,16 @@ async function pushAll() {
   C.pushing = true; syncUI(); const { fs } = C; let retry = false;
   for (const id of [...C.dirty]) {
     const t = S.trips[id]; if (!t || !t._c) { C.dirty.delete(id); continue; }
-    const mine = strip(t); let merged;
+    const mine = strip(t); let merged, was;
     try {
       await fs.runTransaction(C.db, async tx => {
         const ref = fs.doc(C.db, 'trips', id), snap = await tx.get(ref);
         if (!snap.exists()) throw Object.assign(new Error('gone'), { code: 'not-found' });
         const remote = strip(norm(Object.assign(clone(snap.data().trip || {}), { id })));
-        merged = C.base[id] ? strip(norm(merge3(C.base[id], mine, remote))) : mine;
+        was = remote; merged = C.base[id] ? strip(norm(merge3(C.base[id], mine, remote))) : mine;
         tx.update(ref, { trip: merged, updatedAt: fs.serverTimestamp(), updatedBy: C.user.uid });
       });
-      C.pushErr = 0; C.base[id] = merged; if (merged.pub || (C.pubDocs && C.pubDocs[id])) syncPub(id, merged); const cur = S.trips[id];
+      C.pushErr = 0; C.base[id] = merged; logPush(id, was, merged); if (merged.pub || (C.pubDocs && C.pubDocs[id])) syncPub(id, merged); const cur = S.trips[id];
       if (cur) {
         if (same(strip(cur), mine)) { C.dirty.delete(id); if (!same(mine, merged)) { S.trips[id] = Object.assign(norm(clone(merged)), { id, _c: cur._c }); softRender(); } }
         else S.trips[id] = Object.assign(norm(merge3(mine, strip(cur), merged)), { id, _c: cur._c });
@@ -955,20 +955,31 @@ service cloud.firestore {
       function isMember() { return signedIn() && me() in resource.data.members; }
       function isOwner() { return signedIn() && me() == resource.data.owner; }
       function invited() { return signedIn() && request.auth.token.email_verified == true && request.auth.token.email in resource.data.emails; }
+      function tripDoc() { return get(/databases/$(database)/documents/trips/$(tripId)).data; }
+      function inTrip() { return signedIn() && me() in tripDoc().members; }
+      function ownsTrip() { return signedIn() && me() == tripDoc().owner; }
       function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+      // 초대받은 사람만 읽기
       allow read: if isMember() || invited();
+
+      // 내 여행 올리기
       allow create: if signedIn()
         && request.resource.data.owner == me()
         && request.resource.data.members == [me()]
         && request.resource.data.invite is string
         && request.resource.data.invite.size() >= 16;
+
       allow update: if
+        // 함께하는 사람이 여행 내용을 고칠 때
         (isMember()
           && changed().hasOnly(['trip', 'updatedAt', 'updatedBy'])
           && request.resource.data.updatedBy == me())
+        // 만든 사람: 초대 링크 새로 만들기, 내보내기 등
         || (isOwner()
           && request.resource.data.owner == resource.data.owner
           && me() in request.resource.data.members)
+        // 초대 링크로 들어오기 (링크 속 코드가 맞아야 함)
         || (signedIn() && !(me() in resource.data.members)
           && changed().hasOnly(['members', 'memberInfo', 'joins'])
           && request.resource.data.joins[me()] == resource.data.invite
@@ -977,17 +988,49 @@ service cloud.firestore {
           && request.resource.data.members.hasAll(resource.data.members)
           && request.resource.data.members.size() == resource.data.members.size() + 1
           && me() in request.resource.data.members)
+        // 만든 사람이 등록해 둔 이메일로 로그인하면 들어오기
         || (invited() && !(me() in resource.data.members)
           && changed().hasOnly(['members', 'memberInfo'])
           && request.resource.data.memberInfo.diff(resource.data.memberInfo).affectedKeys().hasOnly([me()])
           && request.resource.data.members.hasAll(resource.data.members)
           && request.resource.data.members.size() == resource.data.members.size() + 1
           && me() in request.resource.data.members)
+        // 여행에서 나가기
         || (isMember() && !isOwner()
           && changed().hasOnly(['members'])
           && request.resource.data.members.toSet() == resource.data.members.toSet().difference([me()].toSet()));
+
+      // 만든 사람만 삭제
       allow delete: if isOwner();
+
+      // 채팅: 함께하는 사람만 보고, 자기 이름으로만 쓰고, 자기 것만 지우기
+      match /chat/{msgId} {
+        allow read: if inTrip();
+        allow create: if inTrip()
+          && request.resource.data.keys().hasOnly(['by', 'n', 'at', 'text', 'ref'])
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.at == request.time
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 2000;
+        allow delete: if inTrip() && (resource.data.by == request.auth.uid || ownsTrip());
+      }
+
+      // 수정 기록: 함께하는 사람만 보고, 자기 기록만 쓰기
+      match /log/{logId} {
+        allow read: if inTrip();
+        allow create: if inTrip()
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.at == request.time;
+        allow update: if inTrip()
+          && resource.data.by == request.auth.uid
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.at == request.time;
+        allow delete: if inTrip() && (resource.data.by == request.auth.uid || ownsTrip());
+      }
     }
+
+    // 공개한 여행의 보기용 사본: 누구나 읽고, 그 여행에 초대받은 사람만 쓰기
     match /pub/{tripId} {
       allow read: if true;
       allow write: if request.auth != null
@@ -1837,6 +1880,269 @@ function fitPhotoForm(t) {
   };
   first();
 }
+
+/* ── 채팅 + 수정 기록 ── */
+// 여행마다 trips/{id}/chat, trips/{id}/log 에 쌓여요. 함께하는 사람만 읽을 수 있고 공개 보기에는 나가지 않아요.
+const TK = { id: null, tab: 'chat', open: false, chat: [], log: [], nc: 100, nl: 150, moreC: false, moreL: false, who: 'all', exp: null, ref: null, pick: false, drafts: {}, subs: [], old: false, ready: false, last: {}, rv: {} };
+const LG_LIST = { places: '장소', plan: '일정', bookings: '예약', pack: '준비물', items: '지출', closet: '옷장' };
+const LG_SKIP = { places: ['gid', 'rating', 'nrat', 'hrsNone', 'closed', 'approx', 'web'], bookings: ['exp', 'noPlan'], plan: ['bk'] };
+const LG_INFO = ['id', 'updated', 'created', 'cover', 'photos', 'center', 'notion', 'places', 'plan', 'bookings', 'pack', 'closet', 'budget', 'diary', 'fits', 'looks'];
+const LG_F = { day: '날짜', time: '시간', title: '제목', memo: '메모', place: '장소', name: '이름', cat: '분류', addr: '주소', lat: '지도 위치', lng: '지도 위치', link: '링크', hours: '영업시간', phone: '전화번호', fav: '기대되는 곳', visited: '방문 체크', done: '챙김 체크', text: '내용', group: '묶음', label: '항목', amount: '금액', payer: '낸 사람', split: '나눈 사람', cur: '통화', orig: '현지 금액', date: '날짜', code: '예약번호', end: '끝나는 날', endTime: '끝나는 시간', where: '주소', price: '금액', type: '종류', start: '시작일', emoji: '아이콘', people: '함께하는 사람', color: '색', wish: '가고 싶은 곳', pub: '공개 보기', note: '메모', booking: '예약 메모', en: '영어 이름', total: '총예산', f: '예약 내용', slot: '옷 종류', c: '색', s: '모양' };
+const NUM_B = [1, 1, 0, 1, 0, 0, 1, 1, 1, 0], NUM_L = [0, 1, 0, 0, 0, 0, 0, 1, 1, 0];
+function batchim(s) { const m = String(s || '').replace(/[^가-힣a-zA-Z0-9]+$/, ''), c = m.charCodeAt(m.length - 1); if (c >= 0xac00 && c <= 0xd7a3) { const k = (c - 0xac00) % 28; return [k > 0, k === 8]; } if (/\d$/.test(m)) { const n = +m.slice(-1); return [!!NUM_B[n], !!NUM_L[n]]; } return null; }
+const eul = s => { const b = batchim(s); return s + (b ? (b[0] ? '을' : '를') : '을(를)'); };
+const euro = s => { const b = batchim(s); return s + (b && b[0] && !b[1] ? '으로' : '로'); };
+const lgName = (k, x) => (x && (k === 'plan' ? x.title : k === 'bookings' ? bkTitle(x) : k === 'pack' ? x.text : k === 'items' ? x.label : x.name)) || '이름 없는 ' + (LG_LIST[k] || '항목');
+
+/* 바뀐 곳 찾기 */
+function lgPick(b, a, skip = []) { const B = {}, A = {}; b = b || {}; a = a || {}; new Set([...Object.keys(b), ...Object.keys(a)]).forEach(f => { if (f === 'id' || skip.includes(f)) return; const x = b[f] ?? null, y = a[f] ?? null; if (!same(x, y) && !((x === null || x === '' || x === false) && (y === null || y === '' || y === false))) { B[f] = x; A[f] = y; } }); return Object.keys(A).length ? { b: B, a: A } : null; }
+function lgDiff(b, a) {
+  const out = [], push = x => out.push(x), rows = (t, k) => (k === 'items' ? t.budget.items : t[k]) || [];
+  for (const k in LG_LIST) {
+    const bl = rows(b, k), al = rows(a, k), bm = new Map(bl.map(x => [x.id, x])), am = new Map(al.map(x => [x.id, x]));
+    al.forEach(x => { const o = bm.get(x.id); if (!o) push({ k, id: x.id, op: 'add', a: x }); else { const d = lgPick(o, x, LG_SKIP[k]); if (d) push({ k, id: x.id, op: 'edit', n: lgName(k, x), d: x.day, bk: x.bk, full: [o, x], ...d }); } });
+    bl.forEach((x, i) => { if (!am.has(x.id)) push({ k, id: x.id, op: 'del', b: x, i }); });
+    if (k === 'plan') { const days = new Set(bl.map(x => x.day)); days.forEach(d => { const f = (l, m) => l.filter(x => x.day === d && m.get(x.id)?.day === d).map(x => x.id), p = f(bl, am), q = f(al, bm); if (!same(p, q)) push({ k, id: 'order' + d, op: 'order', d, b: p, a: q }); }); }
+  }
+  const dead = out.filter(x => x.k === 'places' && x.op === 'del');
+  dead.forEach(p => { p.r = []; for (let i = out.length - 1; i >= 0; i--) { const x = out[i]; if (x.k === 'plan' && x.op === 'edit' && x.b.place === p.id && !x.a.place) { p.r.push(x.id); delete x.b.place; delete x.a.place; if (!Object.keys(x.a).length) out.splice(i, 1); } } });
+  const di = lgPick(b.diary, a.diary); if (di) Object.keys(di.a).forEach(d => push({ k: 'diary', id: d, op: 'edit', b: { v: di.b[d] }, a: { v: di.a[d] } }));
+  new Set([...Object.keys(b.fits || {}), ...Object.keys(a.fits || {})]).forEach(d => { const x = isObj(b.fits?.[d]) ? b.fits[d] : {}, y = isObj(a.fits?.[d]) ? a.fits[d] : {}; new Set([...Object.keys(x), ...Object.keys(y)]).forEach(n => { if (!same(x[n] ?? null, y[n] ?? null)) push({ k: 'fits', id: d + '|' + n, op: 'edit', b: { v: x[n] ?? null }, a: { v: y[n] ?? null } }); }); });
+  const lo = lgPick(b.looks, a.looks); if (lo) Object.keys(lo.a).forEach(n => push({ k: 'looks', id: n, op: 'edit', b: { v: lo.b[n] }, a: { v: lo.a[n] } }));
+  const bu = lgPick(b.budget, a.budget, ['items']); if (bu) push({ k: 'budget', id: 'budget', op: 'edit', ...bu });
+  const inf = lgPick(b, a, LG_INFO); if (inf) push({ k: 'info', id: 'info', op: 'edit', ...inf });
+  return out;
+}
+const lgKeys = c => [...new Set(Object.keys(c.a || {}).map(f => LG_F[f] || '내용'))];
+function lgWhere(c) { const d = c.k === 'plan' ? (c.op === 'order' ? c.d : c.op === 'edit' ? c.d : (c.a || c.b).day) : c.k === 'diary' ? c.id : c.k === 'fits' ? c.id.split('|')[0] : ''; return ({ plan: '일정', places: '장소 지도', bookings: '예약', pack: '준비물', items: '예산·정산', budget: '예산·정산', closet: '코디', fits: '코디', looks: '코디', diary: '여행 노트', info: '여행 정보' })[c.k] + (d ? ' DAY ' + d : ''); }
+function lgText(c) {
+  if (c.op === 'order') return `DAY ${c.d} 순서를 바꿨어요`;
+  if (c.k === 'diary') return !c.a.v ? `DAY ${c.id} 기록을 지웠어요` : `DAY ${c.id} 기록을 ${c.b.v ? '고쳤어요' : '썼어요'}`;
+  if (c.k === 'fits') { const n = c.id.split('|')[1]; return `${n} 옷을 ${!c.a.v ? '비웠어요' : c.b.v ? '갈아입혔어요' : '골랐어요'}`; }
+  if (c.k === 'looks') return `${c.id} 머리를 바꿨어요`;
+  if (c.op === 'add' || c.op === 'del') { const n = lgName(c.k, c.a || c.b); return `${eul(n)} ${c.op === 'del' ? '지웠어요' : c.k === 'plan' || c.k === 'places' ? '담았어요' : '넣었어요'}`; }
+  const ks = lgKeys(c), f = Object.keys(c.a);
+  if (c.k === 'info' || c.k === 'budget') return ks.length === 1 ? `${eul(ks[0])} 바꿨어요` : c.k === 'info' ? '여행 정보를 고쳤어요' : '예산 설정을 고쳤어요';
+  if (f.length === 1) {
+    if (f[0] === 'day') return `${eul(c.n)} ${euro('DAY ' + c.a.day)} 옮겼어요`;
+    if (['visited', 'fav', 'done'].includes(f[0])) return `${c.n} ${eul(ks[0])} ${c.a[f[0]] ? '했어요' : '풀었어요'}`.replace('기대되는 곳을 했어요', '기대되는 곳으로 골랐어요').replace('기대되는 곳을 풀었어요', '기대되는 곳에서 뺐어요');
+  }
+  return ks.length === 1 ? `${c.n} ${eul(ks[0])} 바꿨어요` : `${eul(c.n)} 고쳤어요`;
+}
+const lgLean = c => { const { full, bk, ...r } = c; return r; };
+
+/* 올릴 때 기록 남기기: 올리기 직전 내용과 비교해서 내가 바꾼 것만 적어요 */
+function logPush(id, before, after) {
+  if (!C.user) return; const rv = TK.rv[id]; delete TK.rv[id];
+  let ds; try { ds = lgDiff(before, after); } catch (e) { console.warn('log', e); return; } if (!ds.length) return;
+  const { fs } = C, now = Date.now(), last = TK.last[id] = TK.last[id] || {}, ref = i => fs.doc(C.db, 'trips', id, 'log', i);
+  const wr = (i, list, text) => { let c = JSON.stringify(list.map(lgLean)); if (c.length > 250000) c = ''; const o = { by: C.user.uid, n: myInfo().n, at: fs.serverTimestamp(), t: text, w: list.length > 1 && !rv && list.multi ? lgWhere(list[0]).replace(/ DAY.*/, '') : lgWhere(list[0]), c }; if (rv) o.rv = rv.id; fs.setDoc(ref(i), o).catch(e => console.warn('log', e.code || e)); return i; };
+  if (rv) { wr('l' + rand(15), ds, `‘${rv.t}’ 수정을 되돌렸어요`); TK.last[id] = {}; return; }
+  // 예약을 고치면 함께 바뀌는 일정·지출은 한 줄로 묶어요
+  const packs = [], used = new Set();
+  ds.filter(c => c.k === 'bookings').forEach(c => { const x = c.full ? c.full[1] : c.a || c.b, ex = [x.exp, c.full && c.full[0].exp]; const l = [c]; used.add(c); ds.forEach(y => { const it = y.full ? y.full[1] : y.a || y.b; if ((y.k === 'plan' && y.op !== 'order' && it.bk === c.id) || (y.k === 'items' && ex.includes(y.id))) { l.push(y); used.add(y); } }); packs.push(l); });
+  const g = new Map(); ds.forEach(c => { if (used.has(c)) return; const key = c.k + c.op; g.has(key) ? g.get(key).push(c) : g.set(key, [c]); });
+  g.forEach(l => { if (l.length > 3) { l.multi = true; packs.push(l); } else l.forEach(c => packs.push([c])); });
+  packs.forEach(l => {
+    if (l.multi) { const nm = LG_LIST[l[0].k] || { fits: '코디', diary: '여행 기록' }[l[0].k] || '내용'; wr('l' + rand(15), l, `${nm} ${l.length}개를 ${{ add: '넣었어요', del: '지웠어요' }[l[0].op] || '고쳤어요'}`); return; }
+    const c = l[0], ck = c.k + ':' + c.id, p = last[ck], cb = c.full ? c.full[0] : c.b, ca = c.full ? c.full[1] : c.a; delete last[ck];
+    // 10분 안에 같은 칸을 이어서 고치면(글자를 이어 쓸 때 등) 새 줄 대신 앞 기록에 합쳐요
+    if (l.length === 1 && p && now - p.at < 6e5 && same(p.now, cb ?? null)) {
+      if (p.c.op === 'add' && c.op === 'edit') { const n = { ...p.c, a: ca }; last[ck] = { i: wr(p.i, [n], lgText(n)), at: now, c: n, now: ca }; return; }
+      if (p.c.op === 'add' && c.op === 'del') { fs.deleteDoc(ref(p.i)).catch(() => { }); return; }
+      if (p.c.op === c.op && (c.op === 'order' || same(Object.keys(p.c.a).sort(), Object.keys(c.a).sort()))) { const n = { ...c, b: p.c.b }; if (same(n.b, n.a)) { fs.deleteDoc(ref(p.i)).catch(() => { }); return; } last[ck] = { i: wr(p.i, [n], lgText(n)), at: now, c: n, now: ca }; return; }
+    }
+    const i = wr('l' + rand(15), l, lgText(c)); if (l.length === 1 && c.op !== 'del') last[ck] = { i, at: now, c, now: ca ?? null };
+  });
+}
+
+/* 되돌리기 */
+const lgRows = (t, k) => k === 'items' ? t.budget.items : t[k];
+const lgSetF = (o, vals) => { for (const f in vals) if (vals[f] === null || vals[f] === undefined) { if (['time', 'title', 'memo', 'place', 'start', 'end'].includes(f)) o[f] = ''; else delete o[f]; } else o[f] = clone(vals[f]); };
+function lgChanged(t, cs) { // 그 뒤에 또 바뀌었는지
+  return cs.some(c => {
+    if (c.op === 'order') return false; if (c.k === 'info') return Object.keys(c.a).some(f => !same(t[f] || null, c.a[f] || null)); if (c.k === 'budget') return Object.keys(c.a).some(f => !same(t.budget[f] || null, c.a[f] || null));
+    if (c.k === 'diary') return (t.diary[c.id] || '') !== (c.a.v || ''); if (c.k === 'looks') return (t.looks[c.id] ?? null) !== c.a.v; if (c.k === 'fits') { const [d, n] = c.id.split('|'); return !same(t.fits[d]?.[n] ?? null, c.a.v); }
+    const x = lgRows(t, c.k).find(y => y.id === c.id); if (c.op === 'del') return !!x; if (!x) return c.op === 'edit'; return c.op === 'add' ? !!lgPick(c.a, x, LG_SKIP[c.k]) : Object.keys(c.a).some(f => !same(x[f] || null, c.a[f] || null));
+  });
+}
+function lgUndo(t, cs) {
+  let n = 0;
+  for (const c of cs) {
+    if (c.k === 'info') { lgSetF(t, c.b); n++; continue; } if (c.k === 'budget') { lgSetF(t.budget, c.b); n++; continue; }
+    if (c.k === 'diary' || c.k === 'looks') { if (c.b.v) t[c.k][c.id] = c.b.v; else delete t[c.k][c.id]; n++; continue; }
+    if (c.k === 'fits') { const [d, w] = c.id.split('|'); if (!isObj(t.fits[d])) t.fits[d] = {}; if (c.b.v) t.fits[d][w] = clone(c.b.v); else delete t.fits[d][w]; n++; continue; }
+    const l = lgRows(t, c.k), i = l.findIndex(x => x.id === c.id);
+    if (c.op === 'order') { const ps = l.map((x, j) => x.day === c.d ? j : -1).filter(j => j >= 0), rk = x => { const j = c.b.indexOf(x.id); return j < 0 ? 1e6 : j; }, xs = ps.map(j => l[j]).sort((x, y) => rk(x) - rk(y)); ps.forEach((j, q) => { l[j] = xs[q]; }); n++; }
+    else if (c.op === 'add') { if (i < 0) continue; l.splice(i, 1); if (c.k === 'places') t.plan.forEach(x => { if (x.place === c.id) x.place = ''; }); n++; }
+    else if (c.op === 'del') { if (i >= 0) continue; l.splice(Math.min(c.i ?? l.length, l.length), 0, clone(c.b)); (c.r || []).forEach(p => { const x = t.plan.find(y => y.id === p); if (x && !x.place) x.place = c.id; }); n++; }
+    else if (i >= 0) { lgSetF(l[i], c.b); n++; }
+  }
+  return n;
+}
+const lgParse = e => { if (e._c) return e._c; try { e._c = JSON.parse(e.c || '[]'); } catch (x) { e._c = []; } return e._c; };
+function lgRevert(e) {
+  const t = S.trips[TK.id]; if (!t) return; const cs = lgParse(e); if (!cs.length) return;
+  const run = () => { const q = S.trips[TK.id]; if (!q) return; if (!lgUndo(q, cs)) { toast('되돌릴 내용이 이미 없어졌어요'); return; } TK.rv[q.id] = { id: e.id, t: e.t }; if (S.sel && !pById(q, S.sel)) S.sel = null; norm(q); save(q); render(); toast('이 수정을 되돌렸어요'); };
+  // 아직 안 올라간 내 수정이 있으면 먼저 올려서 되돌리기만 따로 기록되게 해요
+  const go2 = async () => { if (C.dirty.has(t.id) && navigator.onLine) await pushAll().catch(() => { }); run(); };
+  if (lgChanged(t, cs)) ask('이 수정 뒤에 같은 곳이 또 바뀌었어요. 그래도 이 수정 전 내용으로 되돌릴까요?', go2, '되돌리기'); else go2();
+}
+
+/* 전·후 보여주기 */
+function lgVal(t, c, f, v) {
+  if (v === null || v === undefined || v === '' || v === false) return '없음'; if (v === true) return '켬';
+  if (f === 'day') return 'DAY ' + v; if (f === 'place' && c.k === 'plan') { const p = pById(t, v); return p ? p.name : '지워진 장소'; }
+  if (f === 'hours') return (v.txt || []).join(', '); if (f === 'amount' || f === 'total') return won(v); if (Array.isArray(v)) return v.join(', ');
+  if (f === 'f') return Object.values(v).filter(Boolean).join(' · ') || '없음'; if (typeof v === 'object') return '설정한 값'; return String(v);
+}
+function lgSide(t, cs, w) {
+  const c = cs[0], multi = cs.length > 1 && cs.every(x => x.k === c.k), one = c => {
+    const s = c[w];
+    if (c.op === 'order') { const nm = i => (t.plan.find(x => x.id === i) || {}).title || '지워진 일정'; return s.map(nm).join(' → '); }
+    if (c.k === 'diary') return s.v || '없음'; if (c.k === 'looks') return s.v === 'm' ? '긴 머리' : s.v === 's' ? '짧은 머리' : '기본';
+    if (c.k === 'fits') { const r = s.v; if (!r) return '없음'; return PX.SLOTS.map(([k]) => isObj(r[k]) ? fitName(t, k, r[k]) : '').filter(Boolean).join(', ') || '기본 옷'; }
+    if (c.op === 'add' || c.op === 'del') { if (!s) return c.op === 'add' ? '없음' : '지움'; return [s.time, lgName(c.k, s), c.k === 'items' ? won(s.amount) : ''].filter(Boolean).join(' '); }
+    const fs = Object.keys(c.a), pos = fs.some(f => f === 'lat' || f === 'lng'), rest = fs.filter(f => f !== 'lat' && f !== 'lng');
+    const ln = rest.map(f => (rest.length + (pos ? 1 : 0) > 1 ? LG_F[f] ? LG_F[f] + ': ' : '' : '') + lgVal(t, c, f, s[f])); if (pos) ln.push(s.lat ? (w === 'b' ? '원래 핀 위치' : '새 핀 위치') : '위치 없음'); return ln.join('\n');
+  };
+  if (!multi) return one(c); if (c.op === 'add') return w === 'b' ? '없음' : cs.map(x => lgName(x.k, x.a)).join(', '); if (c.op === 'del') return w === 'a' ? '지움' : cs.map(x => lgName(x.k, x.b)).join(', ');
+  return cs.map(x => `${x.n || ''} ${one(x)}`.trim()).join('\n');
+}
+
+/* 사람: 여행에 적힌 이름과 맞으면 픽셀 얼굴로 */
+function tkWho(t, u, n) {
+  const cl = t._c || { members: [], info: {} }, nm = x => ((cl.info[x] || {}).n || '').replace(/\s/g, ''), hit = x => t.people.find(p => p && nm(x) && (nm(x).includes(p) || p.includes(nm(x))));
+  let p = hit(u); if (!p && cl.members.includes(u) && cl.members.length === t.people.length) { const free = t.people.filter(q => !cl.members.some(m => hit(m) === q)), no = cl.members.filter(m => !hit(m)); if (free.length === 1 && no.length === 1) p = free[0]; }
+  if (p) { const lk = fitLook(t, p); return { n: p, a: `<span class="tlk-f">${PX.svg(lk, { ...FDEF, top: lk === 'm' ? { s: 'knit', c: 'white' } : { s: 'hood', c: 'sky' } }).replace(/viewBox="[^"]*"/, `viewBox="${lk === 'm' ? '3 3' : '3 1'} 18 18"`)}</span>` }; }
+  const i = cl.info[u] || { n: n || '여행자' }; return { n: i.n || n || '여행자', a: avatar(i) };
+}
+const tkT = d => `${d.getHours() < 12 ? '오전' : '오후'} ${d.getHours() % 12 || 12}:${pad(d.getMinutes())}`;
+const tkDay = d => `${d.getFullYear() !== new Date().getFullYear() ? d.getFullYear() + '년 ' : ''}${d.getMonth() + 1}월 ${d.getDate()}일`;
+const tkAgo = d => { const n = Math.round((today() - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5); return (n === 0 ? '오늘' : n === 1 ? '어제' : `${d.getMonth() + 1}.${d.getDate()}`) + ' ' + tkT(d); };
+const tkLink = s => h(s).replace(/https?:\/\/[^\s<]+/g, u => { const m = u.match(/^(.*?)((?:&quot;|&#39;|&gt;|[).,!?])*)$/); return `<a href="${m[1]}" target="_blank" rel="noopener">${m[1]}</a>${m[2]}`; });
+const tkSeenK = () => `td.seen.${C.user ? C.user.uid : ''}.${TK.id}`;
+const tkSeen = () => { try { return +localStorage.getItem(tkSeenK()) || 0; } catch (e) { return 0; } };
+const tkUnread = () => { if (!C.user) return 0; const s = tkSeen(); return TK.chat.filter(m => m.by !== C.user.uid && +m.at > s).length; };
+const tkWide = () => innerWidth >= 1100;
+
+/* 연결 */
+function tkStop() { TK.subs.forEach(f => f()); TK.subs = []; clearTimeout(TK.tm); }
+function tkSync() { // 화면이 바뀔 때마다: 지금 여행에 맞춰 연결하고, 못 쓰는 화면이면 숨겨요
+  const t = S.view === 'trip' && T(), ok = !!(t && t._c && C.user && C.db);
+  if (!ok) { if (S.view !== 'trip' || !t || !t._c || !C.user) { if (TK.id) { tkStop(); TK.id = null; } $('#talk').hidden = true; document.body.classList.remove('talkon'); } return; }
+  if (TK.id !== t.id) { tkStop(); Object.assign(TK, { id: t.id, chat: [], log: [], nc: 100, nl: 150, moreC: false, moreL: false, who: 'all', exp: null, ref: null, pick: false, ready: false }); $('#talk').innerHTML = ''; tkListen(); if (TK.auto === undefined) { TK.auto = 1; try { if (tkWide() && localStorage.getItem('td.talk') === '1') TK.open = true; } catch (e) { } } if (!tkWide()) TK.open = false; }
+  tkShow(); tkBadge(); tkStamp();
+}
+function tkListen() {
+  const { fs } = C, id = TK.id; tkStop(); let first = true;
+  const sub = (kind, n, cb) => fs.onSnapshot(fs.query(fs.collection(C.db, 'trips', id, kind), fs.orderBy('at', 'desc'), fs.limit(n)), snap => {
+    if (TK.id !== id) return; if (TK.old && !snap.metadata.fromCache) { TK.old = false; TK.redraw = true; }
+    const l = []; snap.forEach(d => { const x = d.data({ serverTimestamps: 'estimate' }); l.push({ ...x, id: d.id, at: x.at && x.at.toDate ? x.at.toDate() : new Date(+x.at || Date.now()) }); }); l.reverse(); if (TK.redraw) { TK.redraw = false; $('#talk').innerHTML = ''; tkShow(); } cb(l, l.length >= n, snap);
+  }, e => { if (TK.id !== id) return; console.warn('talk', e.code || e); if (e.code === 'permission-denied') { if (!TK.old) { TK.old = true; $('#talk').innerHTML = ''; } tkShow(); clearTimeout(TK.tm); TK.tm = setTimeout(() => { if (TK.id === id) tkListen(); }, 12000); } });
+  TK.subs = [
+    sub('chat', TK.nc, (l, more, snap) => {
+      const had = new Set(TK.chat.map(m => m.id)); TK.chat = l; TK.moreC = more; TK.ready = true;
+      if (!first && !snap.metadata.fromCache) { const nw = l.filter(m => !had.has(m.id) && m.by !== C.user.uid && Date.now() - m.at < 6e4).pop(); if (nw && !(TK.open && TK.tab === 'chat')) { const t = S.trips[id]; if (t) toast(`${tkWho(t, nw.by, nw.n).n}: ${nw.text.slice(0, 40)}`); } }
+      if (!snap.metadata.fromCache) first = false; tkBody(); tkBadge();
+    }),
+    sub('log', TK.nl, (l, more) => { TK.log = l; TK.moreL = more; tkBody(); tkStamp(); })
+  ];
+}
+function tkBadge() { const b = $('.talkbtn'); if (!b) return; if (TK.open && TK.tab === 'chat' && !document.hidden && TK.chat.length) { try { localStorage.setItem(tkSeenK(), Math.max(tkSeen(), +TK.chat[TK.chat.length - 1].at)); } catch (e) { } } const n = tkUnread(), i = $('i', b); i.hidden = !n; i.textContent = n > 99 ? '99+' : n; b.setAttribute('aria-expanded', TK.open); $('.tl', b).textContent = TK.open && tkWide() ? '채팅·기록 닫기' : '채팅·기록'; b.setAttribute('aria-label', n ? `채팅·기록, 안 읽은 메시지 ${n}개` : '채팅·기록'); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && TK.id) tkBadge(); });
+const tkBtn = t => t._c && C.user ? `<button class="btn sm ghost talkbtn" data-a="talk" aria-expanded="${TK.open}">${ic('chat')}<span class="tl">채팅·기록</span><i hidden></i></button>` : '';
+
+/* 그리기 */
+function tkShow() {
+  const el = $('#talk'), t = S.trips[TK.id]; if (!t) return;
+  const was = !el.hidden; el.hidden = !TK.open; document.body.classList.toggle('talkon', TK.open); if (was !== TK.open && tkWide()) setTimeout(() => dispatchEvent(new Event('resize')), 60);
+  if (!TK.open) return; if (!$('.tlk-h', el)) tkShell(t); tkBody();
+}
+function tkShell(t) {
+  const el = $('#talk'), me = C.user.uid, ms = t._c.members, others = ms.filter(u => u !== me).map(u => tkWho(t, u).n);
+  el.innerHTML = `<header class="tlk-h"><span class="tlk-fs">${ms.slice(0, 4).map(u => tkWho(t, u).a).join('')}</span><div><b>${h(t.name)}</b><small>${h(ms.map(u => tkWho(t, u).n).join(', '))}</small></div><button class="ib" data-a="talk" aria-label="채팅·기록 닫기">${ic('x')}</button></header>
+  <div class="tlk-t" role="tablist"><button role="tab" data-a="tkTab" data-k="chat" aria-selected="${TK.tab === 'chat'}">채팅</button><button role="tab" data-a="tkTab" data-k="log" aria-selected="${TK.tab === 'log'}">수정 기록</button></div>
+  ${TK.old ? `<div class="tlk-l"><div class="locbox rulebox" style="gap:10px;font-size:14px">${t._c.owner === me ? `<b>처음 한 번만: 보안 규칙 바꾸기</b><span>채팅과 수정 기록을 쓰려면 Firebase 규칙을 새 걸로 바꿔야 해요.</span><ol class="steps"><li><button type="button" class="btn sm" data-a="copyRules">${ic('copy')}새 규칙 복사</button></li><li><a href="https://console.firebase.google.com/project/${h(encodeURIComponent(fbConfig().projectId))}/firestore/databases/-default-/security/rules" target="_blank" rel="noopener">Firebase 규칙 화면 열기</a></li><li>원래 내용을 지우고 붙여넣은 뒤 <b>게시</b></li></ol>` : '<span>아직 준비 중이에요. 여행을 만든 사람이 보안 규칙을 바꾸면 자동으로 열려요.</span>'}</div></div>`
+    : TK.tab === 'chat' ? `<div class="tlk-l" id="tkList" role="log" aria-live="polite"></div><div class="tlk-c"><div id="tkRef"></div><form id="tkForm"><button type="button" class="ib" data-a="tkPick" aria-label="일정 붙이기" title="일정 붙이기">${ic('pin')}</button><textarea id="tkIn" rows="1" maxlength="2000" placeholder="${h(others.length === 1 ? others[0] + '님에게 메시지 보내기' : others.length ? '메시지 보내기' : '메모처럼 남겨두기')}" aria-label="메시지"></textarea><button class="btn pri" type="submit">보내기</button></form></div>`
+      : `<div class="tlk-w">${[['all', '모두'], ...ms.map(u => [u, tkWho(t, u).n])].map(([k, n]) => `<button class="chip" data-a="tkWho" data-k="${h(k)}" aria-pressed="${TK.who === k}">${h(n)}</button>`).join('')}</div><div class="tlk-l log" id="tkList"></div>`}`;
+  TK.bottom = true; const i = $('#tkIn'); if (i) { i.value = TK.drafts[TK.id] || ''; tkGrow(i); }
+  tkRefDraw();
+}
+const tkGrow = i => { i.style.height = 'auto'; i.style.height = Math.min(120, i.scrollHeight + 2) + 'px'; };
+function tkRefDraw() {
+  const el = $('#tkRef'), t = S.trips[TK.id]; if (!el || !t) return;
+  if (TK.pick) { const nd = nDays(t); el.innerHTML = `<div class="tlk-p"><div class="row"><b>어떤 일정 얘기인가요?</b><button type="button" class="tx" data-a="tkPick">닫기</button></div>${t.plan.length ? Array.from({ length: nd }, (_, i) => i + 1).map(d => { const l = t.plan.filter(x => x.day === d); return l.length ? `<small>DAY ${d}</small>${l.map(x => `<button type="button" data-a="tkSetRef" data-id="${h(x.id)}">${x.time ? `<span>${h(x.time)}</span>` : ''}${h(lgName('plan', x))}</button>`).join('')}` : ''; }).join('') : '<p class="hint">아직 일정이 없어요.</p>'}</div>`; }
+  else el.innerHTML = TK.ref ? `<div class="tlk-r"><span><b>${h(TK.ref.l)}</b> 얘기하는 중</span><button type="button" class="tx" data-a="tkNoRef">빼기</button></div>` : '';
+}
+function tkBody() {
+  const el = $('#tkList'), t = S.trips[TK.id]; if (!el || !t || !TK.open || TK.old) return;
+  const nearB = el.scrollHeight - el.scrollTop - el.clientHeight < 80, keep = el.scrollHeight - el.scrollTop, more = TK.grow; let html = '', day = '';
+  const dv = (d, long) => { const k = iso(d); if (k === day) return ''; day = k; return `<div class="tlk-d">${long && k === iso(today()) ? '오늘 · ' : ''}${tkDay(d)} (${WD[d.getDay()]})</div>`; };
+  if (TK.tab === 'chat') {
+    const from = TK.moreC && TK.chat.length ? +TK.chat[0].at : 0, ev = TK.chat.map(m => ({ at: m.at, m })), gs = []; let g = null;
+    [...TK.chat.map(m => ({ at: +m.at, m })), ...TK.log.filter(e => +e.at >= from).map(e => ({ at: +e.at, e }))].sort((a, b) => a.at - b.at).forEach(x => { if (x.m) { g = null; return; } if (g && g.by === x.e.by && x.at - g.last < 6e5) { g.es.push(x.e); g.last = x.at; } else gs.push(g = { by: x.e.by, es: [x.e], last: x.at }); });
+    gs.forEach(q => ev.push({ at: new Date(q.last), g: q })); ev.sort((a, b) => a.at - b.at);
+    ev.forEach(({ at, m, g }) => {
+      html += dv(at); const u = tkWho(t, (m || g).by, (m || g.es[0]).n);
+      if (g) { const e = g.es[g.es.length - 1]; html += `<button class="tlk-e" data-a="tkSee" data-id="${h(e.id)}">${h(u.n)}님이 ${h(g.es.length > 1 ? `${g.es.length}가지를 고쳤어요` : e.t)} · ${tkT(at)}<u>보기</u></button>`; return; }
+      const mine = m.by === C.user.uid;
+      html += `<div class="tlk-m${mine ? ' my' : ''}">${u.a}<div><small>${mine ? `<button class="tx" data-a="tkDel" data-id="${h(m.id)}">지우기</button>` : ''}<b>${h(u.n)}</b> ${at.getMonth() + 1}.${at.getDate()} ${tkT(at)}</small><div class="bb">${m.ref && m.ref.l ? `<button class="rf" data-a="tkGo" data-k="${h(m.ref.k)}" data-id="${h(m.ref.id)}">${h(m.ref.l)}</button>` : ''}${tkLink(m.text)}</div></div></div>`;
+    });
+    if (TK.moreC) html = `<button class="btn sm ghost tlk-more" data-a="tkMore" data-k="nc">이전 대화 더 보기</button>` + html;
+    if (!ev.length) html = `<p class="tlk-empty">${TK.ready ? '아직 대화가 없어요. 첫 메시지를 남겨보세요.' : '불러오는 중이에요…'}</p>`;
+  } else {
+    const un = new Set(TK.log.map(e => e.rv).filter(Boolean)), l = TK.log.filter(e => TK.who === 'all' || e.by === TK.who).reverse();
+    l.forEach(e => {
+      const u = tkWho(t, e.by, e.n), on = TK.exp === e.id, cs = on ? lgParse(e) : []; html += dv(e.at, true);
+      html += `<div class="tlk-x${on ? ' on' : ''}" data-id="${h(e.id)}"><button class="hd" data-a="tkExp" data-id="${h(e.id)}" aria-expanded="${on}">${u.a}<span><span><b>${h(u.n)}</b> ${h(e.t)}</span><small>${tkT(e.at)} · ${h(e.w)}</small></span>${ic('chev')}</button>${on ? `<div class="bd">${cs.length ? `<dl><dt>전</dt><dd class="b">${h(lgSide(t, cs, 'b'))}</dd><dt>후</dt><dd class="a">${h(lgSide(t, cs, 'a'))}</dd></dl>` : '<p class="hint">자세한 내용이 너무 커서 저장하지 않았어요.</p>'}<div class="row">${un.has(e.id) ? '<span class="muted">되돌렸어요</span>' : cs.length ? `<button class="btn sm" data-a="tkUndo" data-id="${h(e.id)}">이 수정만 되돌리기</button>` : ''}<button class="tx" data-a="tkAsk" data-id="${h(e.id)}">채팅에서 물어보기</button>${cs.length ? `<button class="tx" data-a="tkGoLog" data-id="${h(e.id)}">화면에서 보기</button>` : ''}</div></div>` : ''}</div>`;
+    });
+    if (TK.moreL) html += `<button class="btn sm ghost tlk-more" data-a="tkMore" data-k="nl">이전 기록 더 보기</button>`;
+    if (!l.length) html = `<p class="tlk-empty">${TK.ready ? (TK.log.length ? '이 사람이 고친 기록이 없어요.' : '아직 기록이 없어요. 지금부터 고치는 내용이 여기에 쌓여요.') : '불러오는 중이에요…'}</p>`;
+  }
+  el.innerHTML = html;
+  if (TK.tab === 'chat') { if (more) { el.scrollTop = el.scrollHeight - keep; TK.grow = false; } else if (TK.bottom || nearB) el.scrollTop = el.scrollHeight; if (TK.ready) TK.bottom = false; }
+}
+/* 일정 카드에 마지막으로 고친 사람 */
+function tkStamp() {
+  if (S.view !== 'trip' || S.tab !== 'plan') return; const t = T(); if (!t || TK.id !== t.id) return; const m = new Map();
+  TK.log.forEach(e => lgParse(e).forEach(c => { if (c.k === 'plan' && c.op !== 'order') m.set(c.id, e); }));
+  $$('.pc[data-id]').forEach(p => { const e = m.get(p.dataset.id); let w = $('.lastby', p); if (!e) { w && w.remove(); return; } if (!w) { w = document.createElement('p'); w.className = 'lastby'; p.append(w); } const u = tkWho(t, e.by, e.n); w.innerHTML = `${u.a}<span>${h(u.n)} · ${tkAgo(e.at)}</span>`; });
+}
+function tkGoTo(k, id) {
+  const t = T(); if (!t) return; if (!tkWide()) { TK.open = false; tkShow(); tkBadge(); }
+  const tab = { plan: 'plan', places: 'map', bookings: 'book', pack: 'pack', items: 'budget', budget: 'budget', closet: 'fit', fits: 'fit', looks: 'fit', diary: 'note', info: S.tab }[k] || S.tab;
+  if (k === 'plan') { S.day = 'all'; if (!/^order/.test(id) && !t.plan.some(x => x.id === id)) { toast('지금은 지워진 일정이에요'); return; } } if (k === 'places') { if (!pById(t, id)) { toast('지금은 지워진 장소예요'); return; } S.sel = id; S.day = 'all'; S.cat = '전체'; S.q = ''; } if (k === 'fits') { S.fday = +id.split('|')[0]; S.fwho = id.split('|')[1]; }
+  const hl = () => { const e = k === 'plan' ? $(/^order/.test(id) ? `.dcol[data-day="${CSS.escape(id.slice(5))}"]` : `.pc[data-id="${CSS.escape(id)}"]`) : null; if (!e) return; e.scrollIntoView({ block: 'center', inline: 'center', behavior: reduced() ? 'auto' : 'smooth' }); e.classList.remove('hl'); void e.offsetWidth; e.classList.add('hl'); setTimeout(() => e.classList.remove('hl'), 3200); };
+  if (S.tab !== tab) go(tab); else render(); setTimeout(hl, 450);
+}
+function tkSend() {
+  const i = $('#tkIn'), text = i.value.trim(), id = TK.id, ref = TK.ref; if (!text || !C.user) return; const { fs } = C, m = { by: C.user.uid, n: myInfo().n, at: fs.serverTimestamp(), text }; if (ref) m.ref = ref;
+  i.value = ''; TK.drafts[id] = ''; TK.ref = null; TK.pick = false; TK.bottom = true; tkGrow(i); tkRefDraw(); i.focus();
+  fs.setDoc(fs.doc(C.db, 'trips', id, 'chat', 'm' + rand(15)), m).catch(e => { console.warn('chat', e); toast('메시지를 보내지 못했어요 · 다시 눌러주세요'); const j = $('#tkIn'); if (j && !j.value && TK.id === id) { j.value = text; TK.ref = ref || null; tkGrow(j); tkRefDraw(); } });
+}
+async function tkPurge(id) { const { fs } = C; for (const k of ['chat', 'log']) try { const s = await fs.getDocs(fs.collection(C.db, 'trips', id, k)), l = []; s.forEach(d => l.push(fs.deleteDoc(d.ref))); await Promise.all(l); } catch (e) { console.warn('purge', e.code || e); } }
+const tkSetTab = k => { TK.tab = k; tkShell(S.trips[TK.id]); tkBody(); tkBadge(); };
+function talkActs(t, b, id, k) {
+  const e = id && TK.log.find(x => x.id === id);
+  return {
+    talk: () => { TK.open = !TK.open; try { if (tkWide()) localStorage.setItem('td.talk', TK.open ? '1' : '0'); } catch (x) { } if (TK.open) { TK.bottom = true; $('#talk').innerHTML = ''; } tkShow(); tkBadge(); if (TK.open) (coarse ? $('#talk .ib') : $('#tkIn') || $('#talk .ib'))?.focus({ preventScroll: true }); else $('.talkbtn')?.focus({ preventScroll: true }); },
+    tkTab: () => tkSetTab(k), tkWho: () => { TK.who = k; $$('.tlk-w .chip').forEach(x => x.setAttribute('aria-pressed', x.dataset.k === k)); tkBody(); },
+    tkExp: () => { TK.exp = TK.exp === id ? null : id; tkBody(); $(`.tlk-x[data-id="${CSS.escape(id)}"] .hd`)?.focus({ preventScroll: true }); },
+    tkSee: () => { TK.who = 'all'; TK.exp = id; tkSetTab('log'); $(`.tlk-x[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center' }); },
+    tkUndo: () => e && lgRevert(e), tkMore: () => { TK[k] += 150; TK.grow = k === 'nc'; tkListen(); },
+    tkAsk: () => { const c = e && lgParse(e)[0]; if (e) { TK.ref = { k: c ? c.k : 'info', id: c ? String(c.id) : '', l: `${e.w} · ${e.t}`.slice(0, 120) }; tkSetTab('chat'); $('#tkIn').focus(); } },
+    tkGoLog: () => { const c = e && lgParse(e)[0]; c && tkGoTo(c.k, String(c.id)); }, tkGo: () => tkGoTo(k, id),
+    tkPick: () => { TK.pick = !TK.pick; tkRefDraw(); }, tkNoRef: () => { TK.ref = null; tkRefDraw(); $('#tkIn').focus(); },
+    tkSetRef: () => { const x = t.plan.find(y => y.id === id); if (x) TK.ref = { k: 'plan', id, l: `DAY ${x.day} · ${lgName('plan', x)}` }; TK.pick = false; tkRefDraw(); $('#tkIn').focus(); },
+    tkDel: () => { const tid = TK.id; ask('이 메시지를 지울까요? 함께하는 사람 화면에서도 사라져요.', () => { C.fs.deleteDoc(C.fs.doc(C.db, 'trips', tid, 'chat', id)).catch(() => toast('지우지 못했어요 · 연결을 확인해주세요')); }, '지우기'); }
+  };
+}
+$('#talk').addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'tkForm') tkSend(); });
+$('#talk').addEventListener('input', e => { if (e.target.id === 'tkIn') { TK.drafts[TK.id] = e.target.value; tkGrow(e.target); } });
+$('#talk').addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('#modal').innerHTML) return; TK.open = true; talkActs(T()).talk(); return; } if (e.target.id === 'tkIn' && e.key === 'Enter' && !e.shiftKey && !coarse && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); tkSend(); } });
+// 휴대폰 자판이 올라오면 그만큼 줄여요
+if (window.visualViewport) { const f = () => { const v = visualViewport, el = $('#talk'); el.style.setProperty('--vh', v.height + 'px'); el.style.setProperty('--vt', v.offsetTop + 'px'); if (!tkWide() && document.activeElement?.id === 'tkIn') { const l = $('#tkList'); if (l) l.scrollTop = l.scrollHeight; } }; visualViewport.addEventListener('resize', f); visualViewport.addEventListener('scroll', f); f(); }
 
 /* ── boot ── */
 load(); loadBase(); route(); cloudBoot(); syncUI(); takeShared();

@@ -7,6 +7,9 @@ service cloud.firestore {
       function isMember() { return signedIn() && me() in resource.data.members; }
       function isOwner() { return signedIn() && me() == resource.data.owner; }
       function invited() { return signedIn() && request.auth.token.email_verified == true && request.auth.token.email in resource.data.emails; }
+      function tripDoc() { return get(/databases/$(database)/documents/trips/$(tripId)).data; }
+      function inTrip() { return signedIn() && me() in tripDoc().members; }
+      function ownsTrip() { return signedIn() && me() == tripDoc().owner; }
       function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
       // 초대받은 사람만 읽기
@@ -51,6 +54,32 @@ service cloud.firestore {
 
       // 만든 사람만 삭제
       allow delete: if isOwner();
+
+      // 채팅: 함께하는 사람만 보고, 자기 이름으로만 쓰고, 자기 것만 지우기
+      match /chat/{msgId} {
+        allow read: if inTrip();
+        allow create: if inTrip()
+          && request.resource.data.keys().hasOnly(['by', 'n', 'at', 'text', 'ref'])
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.at == request.time
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 2000;
+        allow delete: if inTrip() && (resource.data.by == request.auth.uid || ownsTrip());
+      }
+
+      // 수정 기록: 함께하는 사람만 보고, 자기 기록만 쓰기
+      match /log/{logId} {
+        allow read: if inTrip();
+        allow create: if inTrip()
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.at == request.time;
+        allow update: if inTrip()
+          && resource.data.by == request.auth.uid
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.at == request.time;
+        allow delete: if inTrip() && (resource.data.by == request.auth.uid || ownsTrip());
+      }
     }
 
     // 공개한 여행의 보기용 사본: 누구나 읽고, 그 여행에 초대받은 사람만 쓰기

@@ -844,3 +844,54 @@ a.kv:hover{border-color:var(--ink)}
 .mrow.wait .av{opacity:.5}
 .rulebox{border-color:var(--warn)}
 .bigout{justify-content:center;min-height:52px;font-size:17px}
+/* 채팅 + 수정 기록 */
+.talkbtn i{font-style:normal;font-size:12px;font-weight:700;background:var(--warn);color:var(--bg);border-radius:9px;min-width:18px;padding:0 5px;line-height:18px;text-align:center}
+#talk[hidden]{display:none}
+#talk{position:fixed;right:0;top:0;width:400px;height:100vh;height:100dvh;z-index:700;background:var(--card);border-left:1px solid var(--ink);display:flex;flex-direction:column;animation:tkIn .3s var(--out)}
+@keyframes tkIn{from{transform:translateX(24px);opacity:0}}
+.tlk-h{display:flex;align-items:center;gap:10px;padding:14px 16px 12px}
+.tlk-h>div{flex:1;line-height:1.35}.tlk-h b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tlk-h small{font-size:12px;color:var(--mute)}
+.tlk-fs{display:flex}.tlk-fs>*+*{margin-left:-8px}
+.tlk-f,#talk .av{width:32px;height:32px;border-radius:6px;border:1px solid var(--ink);background:var(--sky);overflow:hidden;flex:none;display:grid;place-items:center;font-size:13px;object-fit:cover}
+.tlk-f svg{width:100%;height:100%;display:block}
+.tlk-t{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--ink)}
+.tlk-t button{border:0;background:none;min-height:44px;font-size:14px}.tlk-t button[aria-selected=true]{background:var(--lav);font-weight:700}
+.tlk-l{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.tlk-l>*{flex:none}
+.tlk-d{align-self:center;font-size:12px;color:var(--mute);padding:4px 0}
+.tlk-e{align-self:center;border:0;background:none;font-size:12px;color:var(--mute);padding:4px 6px;text-align:center;line-height:1.5;overflow-wrap:anywhere}
+.tlk-e u{color:var(--acc);margin-left:6px;text-underline-offset:3px}
+.tlk-m{display:flex;gap:8px;align-items:flex-start}.tlk-m.my{flex-direction:row-reverse}
+.tlk-m>div{display:flex;flex-direction:column;gap:4px;align-items:flex-start;max-width:min(78%,440px)}.tlk-m.my>div{align-items:flex-end}
+.tlk-m small{font-size:12px;color:var(--mute)}.tlk-m small b{color:var(--ink)}
+.tlk-m .bb{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 12px;font-size:14px;line-height:1.55;overflow-wrap:anywhere;white-space:pre-wrap}
+.tlk-m.my .bb{background:var(--lav);border-color:var(--lav2)}
+.tlk-m .rf{display:block;width:100%;text-align:left;border:0;border-bottom:1px dashed color-mix(in srgb,var(--ink) 35%,transparent);background:none;padding:0 0 6px;margin:0 0 6px;font-size:12px;font-weight:700;overflow-wrap:anywhere}
+#talk .tx{border:0;background:none;padding:6px 4px;font-size:13px;color:var(--acc);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.tlk-m small .tx{font-size:12px;padding:0 8px 0 0;color:var(--mute)}
+@media(hover:hover){.tlk-m small .tx{opacity:0}.tlk-m:hover small .tx,.tlk-m small .tx:focus-visible{opacity:1}}
+.tlk-c{border-top:1px solid var(--line);padding:12px 16px calc(14px + env(safe-area-inset-bottom))}
+#tkForm{display:flex;gap:8px;align-items:flex-end}
+#tkForm .ib{width:44px;height:44px}#tkForm textarea{min-height:44px;max-height:120px;resize:none;flex:1;padding:10px 12px;line-height:22px;font-size:15px}
+.tlk-r{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;background:var(--lime);border-radius:4px;padding:2px 6px 2px 10px;margin-bottom:8px}
+.tlk-r span{overflow-wrap:anywhere}#talk .tlk-r .tx{color:var(--ink)}
+.tlk-p{max-height:min(280px,40vh);overflow-y:auto;border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-bottom:8px;display:flex;flex-direction:column;background:var(--bg)}
+.tlk-p .row{display:flex;justify-content:space-between;align-items:center;font-size:14px}.tlk-p small{color:var(--mute);font-size:12px;padding:8px 0 2px}
+.tlk-p>button{flex:none;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;min-height:40px;font-size:14px;padding:6px 0;overflow-wrap:anywhere}.tlk-p>button:hover{color:var(--acc)}.tlk-p>button span{color:var(--mute);font-size:13px;margin-right:8px}
+.tlk-w{display:flex;gap:6px;padding:12px 16px;border-bottom:1px solid var(--line);overflow-x:auto}.tlk-w .chip{min-height:36px;padding:4px 12px;font-size:13px}
+.tlk-l.log{gap:0;padding:4px 16px 20px}.tlk-l.log .tlk-d{align-self:flex-start;font-size:13px;font-weight:700;color:var(--ink);padding:14px 0 4px}
+.tlk-x{border-bottom:1px solid var(--line)}
+.tlk-x .hd{display:flex;gap:10px;align-items:flex-start;width:100%;border:0;background:none;text-align:left;padding:12px 0}
+.tlk-x .hd>span:not(.tlk-f):not(.av){flex:1;font-size:14px;line-height:1.5;overflow-wrap:anywhere}.tlk-x .hd small{display:block;font-size:12px;color:var(--mute)}
+.tlk-x .hd>svg{margin-top:3px;transition:transform .25s var(--out)}.tlk-x.on .hd>svg{transform:rotate(180deg)}
+.tlk-x .bd{padding:0 0 14px 42px}
+.tlk-x dl{display:grid;grid-template-columns:20px 1fr;gap:6px 8px;margin:0 0 10px;font-size:13px;align-items:start}.tlk-x dt{color:var(--mute);padding:4px 0}.tlk-x dd{margin:0;padding:4px 8px;border-radius:3px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow-y:auto}
+.tlk-x dd.b{background:color-mix(in srgb,var(--warn) 18%,var(--card))}.tlk-x dd.a{background:var(--lime)}
+.tlk-x .row{display:flex;justify-content:flex-start;gap:4px 10px;align-items:center;flex-wrap:wrap;font-size:13px}
+.tlk-more{align-self:center;margin:8px 0}.tlk-empty{margin:auto;text-align:center;color:var(--mute);font-size:14px;padding:30px 10px}
+.lastby{display:flex;align-items:center;gap:5px;margin:4px 0 0;font-size:12px;color:var(--mute)}
+.lastby .tlk-f,.lastby .av{width:18px;height:18px;border-radius:4px;font-size:10px;border:1px solid var(--line);object-fit:cover}
+.pc.hl,.dcol.hl{border-color:var(--acc);box-shadow:0 0 0 2px var(--lav2)}
+@media(min-width:1100px){body.talkon{padding-right:400px}body.talkon .toast{left:calc(50% - 200px)}}
+@media(max-width:1099px){#talk{box-shadow:-12px 0 40px rgba(0,0,0,.18)}}
+@media(max-width:640px){#talk{left:0;width:auto;border-left:0;top:var(--vt,0);height:var(--vh,100dvh);padding-top:env(safe-area-inset-top);animation-name:sheetUp}body.talkon{overflow:hidden}#tkForm textarea{font-size:16px}}
