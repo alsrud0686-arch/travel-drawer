@@ -724,3 +724,4 @@ a.kv:hover{border-color:var(--ink)}
 .det{max-height:min(70vh,560px);overflow:auto}
 .hfill{align-self:flex-start;font-size:12px}
 .hfill small{color:var(--mute)}
+.hrs .hnote{color:var(--mute);font-size:11px}
