@@ -628,6 +628,49 @@ body.ro .route-wrap,body.ro .board{grid-template-columns:1fr}
 body.ro #tbody input:not(#pq):not(#sq):not(#cvA):not(#cvB),body.ro #tbody textarea{pointer-events:none;border-style:dashed;background:transparent}
 body.ro .tick{pointer-events:none}
 
+
+/* ── 예약: 종류별 ── */
+.bkf{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 18px}
+.bkf .chip small{font-size:11px;color:var(--mute);margin-left:2px}
+.bkf .chip[aria-pressed=true] small{color:inherit}
+.bkbody{display:flex;flex-direction:column;gap:28px}
+.bkg{display:flex;flex-direction:column;gap:12px;animation:fadeUp .5s var(--out) both}
+.bkgh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:18px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.bkgh>span:first-child{font-size:20px}
+.bkgh small{font-size:13px;color:var(--mute);font-weight:600}
+.bkgh .hint{font-weight:500}
+.bkgh .btn{margin-left:auto}
+.bkquick{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.tk .tkl>.tke{position:absolute;right:166px;top:14px;font-size:22px;opacity:.9}
+.route{display:grid;grid-template-columns:minmax(0,1fr) minmax(40px,1.1fr) minmax(0,1fr);align-items:center;gap:8px;margin:6px 0 2px}
+.route>div{display:flex;flex-direction:column;gap:1px;min-width:0}
+.route .to{text-align:right;align-items:flex-end}
+.route .ap{font:400 clamp(26px,3.6vw,34px)/1 Silkscreen,ui-monospace,monospace;letter-spacing:.02em}
+.route .ap.nm{font:700 18px/1.25 inherit;font-family:inherit;letter-spacing:0;word-break:keep-all}
+.route small{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.route i{font-style:normal;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rline{position:relative;height:22px;display:grid;place-items:center}
+.rline::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px dashed var(--line)}
+.rline span{position:relative;background:var(--card);padding:0 6px;font-size:18px;animation:fly 3.2s ease-in-out infinite}
+@keyframes fly{0%,100%{transform:translateX(-14px)}50%{transform:translateX(14px)}}
+.stay{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;margin-top:6px}
+.stay>span:not(.nights){display:flex;flex-direction:column;font-size:14px}
+.stay>span:last-child{text-align:right;align-items:flex-end}
+.stay small{font-size:12px;color:var(--mute)}
+.stay b{font-size:17px;font-variant-numeric:tabular-nums}
+.stay i{font-style:normal;font-size:14px}
+.nights{justify-self:center;position:relative;font-weight:700;font-size:14px;padding:3px 10px;border:1px solid var(--ink);border-radius:999px;background:var(--sky)}
+.tkd em{font-style:normal;font-size:13px;color:var(--mute)}
+.kvs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.kvs:empty{display:none}
+.kv{display:inline-flex;gap:5px;align-items:baseline;font-size:13px;padding:3px 9px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);text-decoration:none}
+.kv small{font-size:11px;color:var(--mute)}
+a.kv:hover{border-color:var(--ink)}
+.tkp{font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;display:flex;flex-direction:column}
+.tkp small{font-weight:500;font-size:12px;color:var(--mute)}
+.bfx{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;padding:12px;border:1px dashed var(--line);border-radius:6px;background:var(--bg)}
+@media(max-width:520px){.bfx{grid-template-columns:1fr}.tk .tkl>.tke{right:14px}.route .ap{font-size:24px}}
+
 @media (prefers-reduced-motion:reduce){
  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
  .reveal,.cards .card.reveal{opacity:1;transform:none}

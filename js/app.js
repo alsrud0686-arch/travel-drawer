@@ -555,7 +555,7 @@ document.addEventListener('click', e => {
     tday: () => { S.tday = +k; S.tdayPicked = true; tToday(t); motion.after(); },
     tdone: () => { const x = t.plan.find(y => y.id === id); if (!x) return; x.done = !x.done; const p = x.place && pById(t, x.place); if (x.done && p) p.visited = true; save(t); if (x.done) confetti(e.clientX, e.clientY, 36); tToday(t); },
     locate,
-    addBook: () => bookingForm(null), editBook: () => bookingForm(t.bookings.find(x => x.id === id)),
+    addBook: () => bookingForm(null, k), bkType: () => { S.bkType = k; tBook(t); motion.after(); }, editBook: () => bookingForm(t.bookings.find(x => x.id === id)),
     delBook: () => { t.bookings = t.bookings.filter(x => x.id !== id); save(t); close(); render(); toast('예약을 지웠어요'); },
     splitTg: () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'),
     fxManual: () => { const c = t.budget.cur, r = krwPer(c, t), u = r && r < .1 ? 1000 : r && r < 1 ? 100 : 1; modal(`<h2>환율 직접 정하기<button type="button" class="ib" data-a="mclose" aria-label="닫기">${ic('x')}</button></h2><form id="fxf"><label>${u.toLocaleString('ko-KR')} ${c}는 몇 원인가요?<input id="fxv" type="number" step="any" inputmode="decimal" min="0" value="${r ? +(r * u).toFixed(4) : ''}" required></label><p class="hint" style="margin:0">환전 영수증의 환율을 넣으면 실제로 쓴 돈과 더 가깝게 계산돼요. 이미 기록한 지출 금액은 바뀌지 않아요.</p><div class="foot2"><button type="button" class="btn ghost" data-a="mclose">취소</button><button class="btn pri">저장</button></div></form>`); $('#fxf').onsubmit = ev => { ev.preventDefault(); const v = +$('#fxv').value; if (!(v > 0)) return; t.budget.fx = Object.assign({}, t.budget.fx, { [c]: v / u }); save(t); close(); tBudget(t); motion.after(); }; },
@@ -969,7 +969,7 @@ function tToday(t) {
    <div class="tdh"><div><span class="lbl">${d === live ? '<i class="ldot"></i>TODAY · 여행 중' : live ? `다른 날 보기 · 오늘은 DAY ${live}` : 'PREVIEW · 여행 중 화면 미리보기'}</span><h2>DAY ${d}${dt ? ` <small>${md(dt)} (${WD[dt.getDay()]})</small>` : ''}</h2><div class="wxbig" id="wxToday"></div></div>
    <div class="tdact"><span class="muted" style="font-size:14px">${items.length ? `${done} / ${items.length} 완료` : ''}</span><button class="btn ${S.geoW != null ? 'pri' : ''}" data-a="locate">${ic('locate')}${S.geoW != null ? (S.geo ? '내 위치 켜짐' : '위치 찾는 중…') : '내 위치 보기'}</button></div></div>
    ${nd > 1 ? `<div class="days">${Array.from({ length: nd }, (_, i) => `<button class="chip" data-a="tday" data-k="${i + 1}" aria-pressed="${d === i + 1}">DAY ${i + 1}${i + 1 === live ? ' <small>오늘</small>' : dayDate(t, i + 1) ? ` <small>${md(dayDate(t, i + 1))}</small>` : ''}</button>`).join('')}</div>` : ''}
-   ${bk.length ? `<div class="tdbk">${bk.map(b => `<button class="bkm" data-a="tab" data-k="book"><span>${BT[b.type] || '📌'}</span><span><b>${h(b.title || b.type)}</b><small>${b.date === iso(dt) ? (b.time ? h(b.time) + ' ' : '') + (b.type === '숙소' ? '체크인' : b.type === '렌터카' ? '인수' : '') : b.end === iso(dt) ? (b.endTime ? h(b.endTime) + ' ' : '') + (b.type === '숙소' ? '체크아웃' : b.type === '렌터카' ? '반납' : '마지막 날') : '이용 중'}${b.code ? ' · ' + h(b.code) : ''}</small></span></button>`).join('')}</div>` : ''}
+   ${bk.length ? `<div class="tdbk">${bk.map(b => `<button class="bkm" data-a="tab" data-k="book"><span>${BT[b.type] || '📌'}</span><span><b>${h(bkTitle(b))}</b><small>${b.date === iso(dt) ? (b.time ? h(b.time) + ' ' : '') + (b.type === '숙소' ? '체크인' : b.type === '렌터카' ? '인수' : '') : b.end === iso(dt) ? (b.endTime ? h(b.endTime) + ' ' : '') + (b.type === '숙소' ? '체크아웃' : b.type === '렌터카' ? '반납' : '마지막 날') : '이용 중'}${b.code ? ' · ' + h(b.code) : ''}</small></span></button>`).join('')}</div>` : ''}
    <div class="tdgrid"><ol class="tl">${items.map((x, i) => tlItem(t, x, i, i === nxt)).join('') || `<li class="tlempty"><div class="empty">이날 일정이 아직 없어요.<button class="btn ghost" data-a="tab" data-k="plan">${ic('cal')}일정 짜러 가기</button></div></li>`}</ol><div class="mapbox tdmap" id="tdmap"></div></div>
   </div>`;
   todayMap(t, d);
@@ -1056,31 +1056,114 @@ function fillWx(t) {
 }
 
 /* ── 예약 ── */
-const BT = { 항공: '✈️', 숙소: '🏨', 렌터카: '🚗', 교통: '🚆', '투어·입장': '🎟️', 식당: '🍽️', 기타: '📌' };
-const BCL = { 항공: 'fl', 숙소: 'st', 렌터카: 'car', 교통: 'tr2', '투어·입장': 'tour', 식당: 'food', 기타: 'etc' };
-const BLB = { 항공: ['출발', '도착'], 숙소: ['체크인', '체크아웃'], 렌터카: ['인수', '반납'] };
+/* ── 예약: 종류별 항목과 카드 ── */
+const BK = {
+  항공: { e: '✈️', c: 'fl', when: ['출발', '도착'], name: ['이름', '비워두면 편명·구간으로 채워요'], where: null, f: [['airline', '항공사', '대한항공'], ['flight', '편명', 'KE1201', 'caps'], ['from', '출발 공항', '김포 (GMP)'], ['to', '도착 공항', '제주 (CJU)'], ['terminal', '터미널·게이트', '국내선 3층'], ['seat', '좌석', '32A, 32B'], ['bag', '수하물', '위탁 15kg'], ['pax', '탑승자', '민경, 승호']] },
+  숙소: { e: '🏨', c: 'st', when: ['체크인', '체크아웃'], name: ['숙소 이름', '오션뷰 호텔'], where: ['주소', '서귀포시 …'], f: [['room', '객실', '디럭스 더블'], ['guests', '인원', '2명'], ['meal', '조식', '포함'], ['site', '예약한 곳', '아고다'], ['phone', '숙소 연락처', '064-000-0000', 'tel']] },
+  렌터카: { e: '🚗', c: 'car', when: ['인수', '반납'], name: ['이름', '비워두면 업체·차종으로 채워요'], where: null, f: [['company', '업체', '제주엔젤렌트카'], ['car', '차종', '아반떼'], ['pickup', '인수 장소', '공항 5구역 셔틀'], ['dropoff', '반납 장소', '인수 장소와 같음'], ['ins', '보험', '완전자차'], ['phone', '업체 연락처', '', 'tel']] },
+  교통: { e: '🚆', c: 'tr2', when: ['출발', '도착'], name: ['이름', '비워두면 편명·구간으로 채워요'], where: null, f: [['mode', '종류', 'KTX · 버스 · 배'], ['number', '편명·열차', 'KTX 101', 'caps'], ['from', '출발', '서울역'], ['to', '도착', '부산역'], ['seat', '좌석', '5호차 12A']] },
+  '투어·입장': { e: '🎟️', c: 'tour', when: ['날짜', '끝나는 날'], name: ['이름', '한라산 소주공장 투어'], where: ['장소', ''], f: [['guests', '인원', '2명'], ['meet', '만나는 곳', '정문 매표소 앞'], ['site', '예약한 곳', '클룩 · 마이리얼트립']] },
+  식당: { e: '🍽️', c: 'food', when: ['날짜'], name: ['식당 이름', '자매국수'], where: ['주소·위치', ''], f: [['guests', '인원', '2명'], ['site', '예약 앱', '캐치테이블'], ['phone', '연락처', '', 'tel']] },
+  기타: { e: '📌', c: 'etc', when: ['날짜', '끝나는 날'], name: ['이름', ''], where: ['장소', ''], f: [] }
+};
+const BT = Object.fromEntries(Object.entries(BK).map(([k, v]) => [k, v.e]));
+const BLB = Object.fromEntries(Object.entries(BK).map(([k, v]) => [k, v.when]));
+const BEXP = { 항공: '항공', 숙소: '숙소', 렌터카: '교통', 교통: '교통', '투어·입장': '관광·체험', 식당: '식비', 기타: '기타' };
+const apt = s => { const m = String(s || '').match(/\(([A-Z]{3})\)|\b([A-Z]{3})\b/); return m ? (m[1] || m[2]) : ''; };
+const placeName = s => String(s || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+const bkTitle = b => {
+  const f = b.f || {}; if (b.title) return b.title;
+  if (b.type === '항공' || b.type === '교통') { const no = [f.airline || f.mode, f.flight || f.number].filter(Boolean).join(' '), rt = f.from && f.to ? `${placeName(f.from)} → ${placeName(f.to)}` : ''; return [no, rt].filter(Boolean).join(' · ') || b.type; }
+  if (b.type === '렌터카') return [f.company, f.car].filter(Boolean).join(' · ') || '렌터카';
+  return b.type;
+};
+const nightsOf = b => { const a = pd(b.date), e = pd(b.end); return a && e ? Math.max(0, Math.round((e - a) / 864e5)) : 0; };
+const dlabel = s => { const d = pd(s); return d ? `${md(d)} (${WD[d.getDay()]})` : ''; };
+const kv = (l, v, tel) => v ? (tel ? `<a class="kv" href="tel:${h(v.replace(/[^\d+]/g, ''))}"><small>${h(l)}</small>${h(v)}</a>` : `<span class="kv"><small>${h(l)}</small>${h(v)}</span>`) : '';
+const bkPrice = b => { if (!(+b.price > 0)) return ''; const c = b.cur || 'KRW'; return c === 'KRW' ? won(b.price) : fmtC(b.price, c); };
+
 function tBook(t) {
-  const bs = t.bookings.slice().sort((a, b) => ((a.date || '9999') + (a.time || '')).localeCompare((b.date || '9999') + (b.time || '')));
-  $('#tbody').innerHTML = `<div class="bookh"><div><span class="hint">MY BOOKINGS</span><h2>예약 모아보기</h2><span class="muted" style="font-size:14px">항공권·숙소·렌터카 예약을 한 곳에. 예약 번호는 누르면 복사돼요.</span></div><button class="btn pri" data-a="addBook">${ic('plus')}예약 추가</button></div>
-  <div class="tickets">${bs.map((b, i) => ticket(b, i)).join('') || `<div class="empty" style="grid-column:1/-1">${ic('ticket')}<b style="color:var(--ink)">아직 담은 예약이 없어요</b><p style="margin:0">항공권, 숙소, 렌터카 예약 번호를 담아두면 여행 당일 ‘오늘’ 화면에도 나타나요.</p><button class="btn pri" data-a="addBook">${ic('plus')}첫 예약 담기</button></div>`}</div>
+  const cnt = {}; t.bookings.forEach(b => { cnt[b.type] = (cnt[b.type] || 0) + 1; });
+  const types = Object.keys(BK).filter(k => cnt[k]); if (S.bkType !== 'all' && !cnt[S.bkType]) S.bkType = 'all';
+  const sorted = arr => arr.slice().sort((a, b) => ((a.date || '9999') + (a.time || '')).localeCompare((b.date || '9999') + (b.time || '')));
+  const sum = arr => { const k = arr.filter(b => +b.price > 0 && (!b.cur || b.cur === 'KRW')).reduce((a, b) => a + +b.price, 0); return k ? `합계 ${won(k)}` : ''; };
+  const summary = (k, arr) => [k === '숙소' ? (n => n ? `총 ${n}박` : '')(arr.reduce((a, b) => a + nightsOf(b), 0)) : k === '렌터카' ? (n => n ? `${n + 1}일 이용` : '')(arr.reduce((a, b) => a + nightsOf(b), 0)) : '', sum(arr)].filter(Boolean).join(' · ');
+  let i = 0; const group = k => { const arr = sorted(t.bookings.filter(b => b.type === k)); return `<section class="bkg"><h3 class="bkgh"><span>${BK[k].e}</span>${h(k)}<small>${arr.length}</small>${summary(k, arr) ? `<span class="hint">${h(summary(k, arr))}</span>` : ''}<button class="btn sm ghost" data-a="addBook" data-k="${h(k)}">${ic('plus')}${h(k)} 추가</button></h3><div class="tickets">${arr.map(b => ticket(b, i++)).join('')}</div></section>`; };
+  const body = !t.bookings.length ? `<div class="empty">${ic('ticket')}<b style="color:var(--ink)">아직 담은 예약이 없어요</b><p style="margin:0">항공권, 숙소, 렌터카 예약을 담아두면 종류별로 정리되고, 여행 당일 ‘오늘’ 화면에도 나타나요.</p><div class="bkquick">${Object.entries(BK).slice(0, 4).map(([k, v]) => `<button class="btn" data-a="addBook" data-k="${h(k)}">${v.e} ${h(k)}</button>`).join('')}</div></div>`
+    : S.bkType === 'all' ? types.map(group).join('') : group(S.bkType);
+  $('#tbody').innerHTML = `<div class="bookh"><div><span class="hint">MY BOOKINGS</span><h2>예약 모아보기</h2><span class="muted" style="font-size:14px">종류별로 필요한 정보만 담아요. 예약 번호는 누르면 복사돼요.</span></div><button class="btn pri" data-a="addBook" data-k="${S.bkType !== 'all' ? h(S.bkType) : ''}">${ic('plus')}예약 추가</button></div>
+  ${types.length > 1 ? `<div class="bkf" role="tablist" aria-label="예약 종류">${[['all', '전체', '', t.bookings.length], ...types.map(k => [k, k, BK[k].e, cnt[k]])].map(([k, l, e, n]) => `<button class="chip" role="tab" data-a="bkType" data-k="${h(k)}" aria-pressed="${S.bkType === k}" aria-selected="${S.bkType === k}">${e ? e + ' ' : ''}${h(l)} <small>${n}</small></button>`).join('')}</div>` : ''}
+  <div class="bkbody">${body}</div>
   <section class="paper bookmemo" style="margin:22px 0 32px"><h2>예약 메모</h2><textarea id="booking" class="lined" placeholder="카드에 담기 애매한 예약 정보, 결제 내역, 연락처…" aria-label="예약 메모">${h(t.booking)}</textarea></section>`;
 }
 function ticket(b, i) {
-  const dt = pd(b.date), n = dt ? Math.round((dt - today()) / 864e5) : null, lb = BLB[b.type] || ['날짜', '끝나는 날'];
-  return `<article class="tk ${BCL[b.type] || 'etc'}" style="--i:${i}"><div class="tkl"><span class="tke">${BT[b.type] || '📌'}</span><span class="lbl">${h(b.type)}</span><h3>${h(b.title || b.type)}</h3>${b.where ? `<span class="muted" style="font-size:14px">${ic('pin', 'i', 'width:14px;height:14px;vertical-align:-2px')} ${h(b.where)}</span>` : ''}<div class="tkd"><span><small>${lb[0]}</small><b>${dt ? `${md(dt)} (${WD[dt.getDay()]})` : '날짜 미정'}</b>${b.time ? `<i>${h(b.time)}</i>` : ''}</span>${b.end || b.endTime ? `<span><small>${lb[1]}</small><b>${b.end ? `${md(pd(b.end))} (${WD[pd(b.end).getDay()]})` : ''}</b>${b.endTime ? `<i>${h(b.endTime)}</i>` : ''}</span>` : ''}</div>${b.memo ? `<p>${h(b.memo)}</p>` : ''}</div>
-  <div class="tkr"><span class="lbl">예약 번호</span>${b.code ? `<button class="code" data-a="copy" data-v="${h(b.code)}" aria-label="예약 번호 ${h(b.code)} 복사">${h(b.code)}${ic('copy', 'i', 'width:14px;height:14px')}</button>` : '<span class="muted">없음</span>'}${n != null && n >= 0 ? `<b class="tkdd px">${n ? 'D-' + n : 'TODAY'}</b>` : n != null ? (b.end && pd(b.end) >= today() ? '<b class="tkdd px">NOW</b>' : '<span class="tkdone">지난 예약</span>') : ''}<div class="tkb">${b.link && /^https?:\/\//.test(b.link) ? `<a class="ib" href="${h(b.link)}" target="_blank" rel="noopener" aria-label="예약 페이지 열기">${ic('link')}</a>` : ''}<button class="ib" data-a="editBook" data-id="${h(b.id)}" aria-label="예약 수정">${ic('edit')}</button></div></div></article>`;
+  const s = BK[b.type] || BK.기타, f = b.f || {}, dt = pd(b.date), n = dt ? Math.round((dt - today()) / 864e5) : null, lb = s.when;
+  const when = (lab, d, tm) => `<span><small>${lab}</small><b>${d ? dlabel(d) : '날짜 미정'}</b>${tm ? `<i>${h(tm)}</i>` : ''}</span>`;
+  let main;
+  if ((b.type === '항공' || b.type === '교통') && (f.from || f.to)) {
+    const ca = apt(f.from), cb = apt(f.to), sameDay = !b.end || b.end === b.date;
+    main = `<span class="lbl">${h([b.type, f.airline || f.mode, f.flight || f.number].filter(Boolean).join(' · '))}</span>${b.title ? `<h3>${h(b.title)}</h3>` : ''}
+    <div class="route"><div><b class="ap ${ca ? '' : 'nm'}">${h(ca || placeName(f.from) || '?')}</b>${ca ? `<small>${h(placeName(f.from))}</small>` : ''}<i>${dt ? dlabel(b.date) : '날짜 미정'}${b.time ? ' ' + h(b.time) : ''}</i></div><span class="rline"><span>${s.e}</span></span><div class="to"><b class="ap ${cb ? '' : 'nm'}">${h(cb || placeName(f.to) || '?')}</b>${cb ? `<small>${h(placeName(f.to))}</small>` : ''}<i>${!sameDay ? dlabel(b.end) + ' ' : ''}${h(b.endTime || '')}</i></div></div>
+    <div class="kvs">${kv('좌석', f.seat)}${kv('수하물', f.bag)}${kv('탑승자', f.pax)}${kv('터미널', f.terminal)}</div>`;
+  } else if (b.type === '숙소') {
+    const nn = nightsOf(b);
+    main = `<span class="lbl">숙소${f.site ? ' · ' + h(f.site) : ''}</span><h3>${h(bkTitle(b))}</h3>${b.where ? `<span class="muted" style="font-size:14px">${ic('pin', 'i', 'width:14px;height:14px;vertical-align:-2px')} ${h(b.where)}</span>` : ''}
+    <div class="stay">${when('체크인', b.date, b.time)}<span class="nights">${nn ? nn + '박' : '—'}</span>${when('체크아웃', b.end, b.endTime)}</div>
+    <div class="kvs">${kv('객실', f.room)}${kv('인원', f.guests)}${kv('조식', f.meal)}${kv('연락처', f.phone, 1)}</div>`;
+  } else if (b.type === '렌터카') {
+    main = `<span class="lbl">렌터카${f.company && b.title ? ' · ' + h(f.company) : ''}</span><h3>${h(bkTitle(b))}</h3>
+    <div class="tkd">${when('인수', b.date, b.time).replace('</span>', f.pickup ? `<em>${h(f.pickup)}</em></span>` : '</span>')}${b.end || b.endTime ? when('반납', b.end, b.endTime).replace('</span>', f.dropoff ? `<em>${h(f.dropoff)}</em></span>` : '</span>') : ''}</div>
+    <div class="kvs">${kv('보험', f.ins)}${kv('연락처', f.phone, 1)}</div>`;
+  } else {
+    main = `<span class="lbl">${h(b.type)}${f.site ? ' · ' + h(f.site) : ''}</span><h3>${h(bkTitle(b))}</h3>${b.where ? `<span class="muted" style="font-size:14px">${ic('pin', 'i', 'width:14px;height:14px;vertical-align:-2px')} ${h(b.where)}</span>` : ''}
+    <div class="tkd">${when(lb[0], b.date, b.time)}${lb[1] && (b.end || b.endTime) ? when(lb[1], b.end, b.endTime) : ''}</div>
+    <div class="kvs">${kv('인원', f.guests)}${kv('만나는 곳', f.meet)}${kv('연락처', f.phone, 1)}</div>`;
+  }
+  const pr = bkPrice(b);
+  return `<article class="tk ${s.c}" style="--i:${i}"><div class="tkl"><span class="tke">${s.e}</span>${main}${b.memo ? `<p>${h(b.memo)}</p>` : ''}</div>
+  <div class="tkr"><span class="lbl">예약 번호</span>${b.code ? `<button class="code" data-a="copy" data-v="${h(b.code)}" aria-label="예약 번호 ${h(b.code)} 복사">${h(b.code)}${ic('copy', 'i', 'width:14px;height:14px')}</button>` : '<span class="muted">없음</span>'}${pr ? `<span class="tkp">${h(pr)}${b.cur && b.cur !== 'KRW' && T() && krwPer(b.cur, T()) ? `<small>≈ ${won(Math.round(b.price * krwPer(b.cur, T())))}</small>` : ''}</span>` : ''}${n != null && n >= 0 ? `<b class="tkdd px">${n ? 'D-' + n : 'TODAY'}</b>` : n != null ? (b.end && pd(b.end) >= today() ? '<b class="tkdd px">NOW</b>' : '<span class="tkdone">지난 예약</span>') : ''}<div class="tkb">${b.link && /^https?:\/\//.test(b.link) ? `<a class="ib" href="${h(b.link)}" target="_blank" rel="noopener" aria-label="예약 페이지 열기">${ic('link')}</a>` : ''}<button class="ib" data-a="editBook" data-id="${h(b.id)}" aria-label="예약 수정">${ic('edit')}</button></div></div></article>`;
 }
-function bookingForm(b) {
-  const t = T(), isNew = !b; b = b || { id: uid(), type: '항공', title: '', code: '', date: t.start || '', time: '', end: '', endTime: '', where: '', link: '', memo: '' };
-  modal(`<h2>${isNew ? '예약 담기' : '예약 수정'}<button type="button" class="ib" data-a="mclose" aria-label="닫기">${ic('x')}</button></h2><form id="bf"><label>종류<div class="seg2" id="btype">${Object.entries(BT).map(([k, e]) => `<button type="button" class="chip" data-t="${h(k)}" aria-pressed="${b.type === k}">${e} ${h(k)}</button>`).join('')}</div></label><label>이름<input id="b_title" value="${h(b.title)}" placeholder="예: KE1201 김포 → 제주 / 오션뷰 호텔" required autofocus></label><label>예약 번호<input id="b_code" value="${h(b.code)}" placeholder="예약 번호나 확인 코드" autocapitalize="characters" spellcheck="false"></label><div class="g2"><label><span id="b_l1">${(BLB[b.type] || ['날짜'])[0]}</span><input id="b_date" type="date" value="${h(b.date)}"></label><label>시간<input id="b_time" value="${h(b.time)}" placeholder="09:30"></label></div><div class="g2"><label><span id="b_l2">${(BLB[b.type] || ['', '끝나는 날'])[1]}</span><input id="b_end" type="date" value="${h(b.end)}"></label><label>시간<input id="b_endTime" value="${h(b.endTime)}" placeholder="11:00"></label></div><label>장소<input id="b_where" value="${h(b.where)}" placeholder="공항, 숙소 주소, 인수 장소"></label><label>예약 페이지 링크<input id="b_link" type="url" value="${h(b.link)}" placeholder="https://"></label><label>메모<textarea id="b_memo" style="min-height:80px" placeholder="수하물, 조식 포함, 보험…">${h(b.memo)}</textarea></label><div class="foot2">${isNew ? '' : `<button type="button" class="btn ghost del" data-a="delBook" data-id="${h(b.id)}">예약 삭제</button>`}<button type="button" class="btn ghost" data-a="mclose">취소</button><button class="btn pri" type="submit">${isNew ? '담기' : '저장'}</button></div></form>`);
-  let ty = b.type;
-  $('#btype').onclick = e => { const x = e.target.closest('[data-t]'); if (!x) return; ty = x.dataset.t; $$('#btype [data-t]').forEach(y => y.setAttribute('aria-pressed', y === x)); const l = BLB[ty] || ['날짜', '끝나는 날']; $('#b_l1').textContent = l[0]; $('#b_l2').textContent = l[1]; };
-  $('#bf').onsubmit = e => {
-    e.preventDefault(); const v = k => $('#b_' + k).value.trim();
-    Object.assign(b, { type: ty, title: v('title'), code: v('code'), date: v('date'), time: v('time'), end: v('end'), endTime: v('endTime'), where: v('where'), link: /^https?:\/\//.test(v('link')) ? v('link') : '', memo: v('memo') });
-    if (b.end && b.date && b.end < b.date) b.end = b.date;
-    if (isNew) t.bookings.push(b); save(t); close(); render(); toast(isNew ? '예약을 담았어요 ✦' : '저장했어요');
+function bookingForm(b, type0) {
+  const t = T(), isNew = !b, lc = t.budget.cur || guessCur(t);
+  const d = clone(b || { id: uid(), type: BK[type0] ? type0 : '항공', title: '', code: '', date: t.start || '', time: '', end: '', endTime: '', where: '', link: '', memo: '', f: {} }); d.f = d.f || {};
+  const collect = () => { if (!$('#bf')) return; const v = k => ($('#b_' + k) ? $('#b_' + k).value.trim() : d[k] || ''); ['title', 'code', 'date', 'time', 'end', 'endTime', 'where', 'link', 'memo', 'price'].forEach(k => { if ($('#b_' + k)) d[k] = v(k); }); if ($('#b_cur')) d.cur = $('#b_cur').value; $$('#bf [data-f]').forEach(el => { d.f[el.dataset.f] = el.value.trim(); }); if ($('#b_exp')) d._exp = $('#b_exp').checked; };
+  const draw = () => {
+    const s = BK[d.type], expOn = d._exp ?? (isNew || !!d.exp);
+    const fld = ([k, l, ph, kind]) => `<label>${h(l)}<input data-f="${k}" value="${h(d.f[k] || '')}" placeholder="${h(ph || '')}"${kind === 'caps' ? ' autocapitalize="characters" spellcheck="false"' : kind === 'tel' ? ' type="tel" inputmode="tel"' : ''}></label>`;
+    modal(`<h2>${isNew ? '예약 담기' : '예약 수정'}<button type="button" class="ib" data-a="mclose" aria-label="닫기">${ic('x')}</button></h2><form id="bf">
+    <div class="seg2" id="btype" role="radiogroup" aria-label="예약 종류">${Object.entries(BK).map(([k, v]) => `<button type="button" class="chip" role="radio" data-t="${h(k)}" aria-pressed="${d.type === k}" aria-checked="${d.type === k}">${v.e} ${h(k)}</button>`).join('')}</div>
+    <label>${h(s.name[0])}<input id="b_title" value="${h(d.title)}" placeholder="${h(s.name[1])}" ${['항공', '렌터카', '교통'].includes(d.type) ? '' : 'required'}></label>
+    ${s.f.length ? `<div class="bfx">${s.f.map(fld).join('')}</div>` : ''}
+    <div class="g2"><label>${h(s.when[0])}<input id="b_date" type="date" value="${h(d.date)}"></label><label>시간<input id="b_time" value="${h(d.time)}" placeholder="09:30"></label></div>
+    ${s.when[1] ? `<div class="g2"><label>${h(s.when[1])}<input id="b_end" type="date" value="${h(d.end)}"></label><label>시간<input id="b_endTime" value="${h(d.endTime)}" placeholder="11:00"></label></div>` : ''}
+    ${s.where ? `<label>${h(s.where[0])}<input id="b_where" value="${h(d.where)}" placeholder="${h(s.where[1])}"></label>` : ''}
+    <label>예약 번호<input id="b_code" value="${h(d.code)}" placeholder="예약 번호나 확인 코드" autocapitalize="characters" spellcheck="false"></label>
+    <div class="g2 bfp"><label>금액<input id="b_price" type="number" inputmode="decimal" min="0" step="any" value="${h(d.price || '')}" placeholder="선택"></label><label>통화<select id="b_cur"><option value="KRW" ${(d.cur || 'KRW') === 'KRW' ? 'selected' : ''}>KRW</option>${lc !== 'KRW' ? `<option value="${lc}" ${d.cur === lc ? 'selected' : ''}>${lc}</option>` : ''}</select></label></div>
+    <label class="chk"><input type="checkbox" id="b_exp" ${expOn ? 'checked' : ''}>${d.exp ? '예산의 지출 내역도 같이 고치기' : '금액이 있으면 예산의 지출 내역에도 넣기'}</label>
+    <label>예약 페이지 링크<input id="b_link" type="url" value="${h(d.link)}" placeholder="https://"></label>
+    <label>메모<textarea id="b_memo" style="min-height:70px" placeholder="환불 규정, 준비할 것…">${h(d.memo)}</textarea></label>
+    <div class="foot2">${isNew ? '' : `<button type="button" class="btn ghost del" data-a="delBook" data-id="${h(d.id)}">예약 삭제</button>`}<button type="button" class="btn ghost" data-a="mclose">취소</button><button class="btn pri" type="submit">${isNew ? '담기' : '저장'}</button></div></form>`);
+    $('#btype').onclick = e => { const x = e.target.closest('[data-t]'); if (!x || x.dataset.t === d.type) return; collect(); d.type = x.dataset.t; draw(); };
+    $('#bf').onsubmit = async e => {
+      e.preventDefault(); collect();
+      if (d._exp && +d.price > 0 && (d.cur || 'KRW') !== 'KRW' && !krwPer(d.cur, t)) { const sb = $('#bf button[type=submit]'); if (sb) { sb.disabled = true; sb.textContent = '환율 확인 중…'; } S.fx = (await fxRates()) || false; }
+      const keep = Object.fromEntries(Object.entries(d.f).filter(([k, v]) => v && BK[d.type].f.some(x => x[0] === k)));
+      const out = { id: d.id, type: d.type, title: d.title, code: d.code, date: d.date, time: d.time, end: BK[d.type].when[1] ? d.end : '', endTime: BK[d.type].when[1] ? d.endTime : '', where: BK[d.type].where ? d.where : '', link: /^https?:\/\//.test(d.link) ? d.link : '', memo: d.memo, f: keep };
+      if (+d.price > 0) { out.price = +d.price; out.cur = d.cur || 'KRW'; }
+      if (out.end && out.date && out.end < out.date) out.end = out.date;
+      if (!out.title && !['항공', '렌터카', '교통'].includes(out.type)) { toast('이름을 적어주세요'); return; }
+      let note = '';
+      if (d.exp) out.exp = d.exp;
+      if (d._exp && out.price) {
+        const r = krwPer(out.cur, t);
+        if (!r) note = ' · 환율이 없어 지출에는 넣지 못했어요';
+        else { let it = out.exp && t.budget.items.find(x => x.id === out.exp); if (!it) { it = { id: uid() }; t.budget.items.push(it); out.exp = it.id; } Object.assign(it, { label: bkTitle(out), amount: Math.round(out.price * r), cat: BEXP[out.type] || '기타', date: fd(pd(out.date) || today()) }); if (out.cur !== 'KRW') { it.cur = out.cur; it.orig = out.price; } else { delete it.cur; delete it.orig; } note = ' · 지출 내역에도 넣었어요'; }
+      }
+      const ix = t.bookings.findIndex(x => x.id === out.id); if (ix >= 0) t.bookings[ix] = out; else t.bookings.push(out);
+      save(t); close(); render(); toast((isNew ? '예약을 담았어요 ✦' : '저장했어요') + note);
+    };
   };
+  draw();
 }
 
 /* ── 환율 + 정산 ── */
@@ -1232,8 +1315,8 @@ async function pasteLink() {
 }
 
 /* ── 공개 보기: 누구나 보고, 고치기는 초대받은 사람만 ── */
-const RO_OK = new Set(['go', 'newTrip', 'open', 'tab', 'ast', 'ay', 'day', 'cat', 'sel', 'desel', 'toggleRoute', 'rday', 'mode', 'roadCalc', 'tday', 'locate', 'copy', 'copyRules', 'account', 'setup', 'signin', 'signout', 'upAll', 'install', 'export', 'import', 'mapSettings', 'openToday', 'share', 'copyPub', 'pubAll']);
-const pubCopy = t => { const o = strip(t); delete o.booking; delete o.budget; o.link = ''; (o.places || []).forEach(p => { delete p.link; }); o.bookings = (o.bookings || []).map(b => ({ id: b.id, type: b.type, title: b.title, date: b.date || '', time: b.time || '', end: b.end || '', endTime: b.endTime || '', where: b.where || '' })); o.photos = []; o.cover = ''; return o; };
+const RO_OK = new Set(['bkType', 'go', 'newTrip', 'open', 'tab', 'ast', 'ay', 'day', 'cat', 'sel', 'desel', 'toggleRoute', 'rday', 'mode', 'roadCalc', 'tday', 'locate', 'copy', 'copyRules', 'account', 'setup', 'signin', 'signout', 'upAll', 'install', 'export', 'import', 'mapSettings', 'openToday', 'share', 'copyPub', 'pubAll']);
+const pubCopy = t => { const o = strip(t); delete o.booking; delete o.budget; o.link = ''; (o.places || []).forEach(p => { delete p.link; }); o.bookings = (o.bookings || []).map(b => ({ id: b.id, type: b.type, title: b.title, date: b.date || '', time: b.time || '', end: b.end || '', endTime: b.endTime || '', where: b.where || '', f: Object.fromEntries(Object.entries(b.f || {}).filter(([k]) => ['airline', 'flight', 'number', 'mode', 'from', 'to', 'company', 'car', 'room'].includes(k))) })); o.photos = []; o.cover = ''; return o; };
 const pubLink = t => `${location.origin}${location.pathname}#t=${t.id}`;
 function startPub() {
   if (C.unpub || !C.db) return; const { fs } = C;
