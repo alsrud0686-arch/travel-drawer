@@ -1397,28 +1397,35 @@ function roLock(t) {
 /* ── 장소 사진 (구글 장소 사진) · 없으면 상호명 간판 ── */
 const signTxt = n => { let s = String(n || '').replace(/\s*\(.*?\)\s*/g, '').replace(/\s+(본점|[가-힣]{1,4}점)$/, '').trim(); if (/[가-힣]/.test(s)) return s.replace(/\s+/g, '').slice(0, 4); return s.split(/\s+/).map(w => w[0] || '').join('').slice(0, 3).toUpperCase() || s.slice(0, 3).toUpperCase(); };
 const thumb = p => { const s = signTxt(p.name); return `<span class="tile sign ${h(p.cat)} l${Math.min(4, Math.max(1, s.length))}" data-ph="${h(p.id)}"><b>${h(s)}</b><i>${ic(CI[p.cat] || 'pin')}</i></span>`; };
-const PH = new Map(); let phBusy = 0; const phQ = [];
+let phBusy = 0; const phQ = [];
 const phRun = f => new Promise(res => { const go = async () => { phBusy++; try { res(await f()); } finally { phBusy--; const n = phQ.shift(); if (n) n(); } }; phBusy < 3 ? go() : phQ.push(go); });
-function placePhoto(t, p) {
-  if (!useGoogle() || !p || !p.name) return Promise.resolve(null);
-  const key = `${p.gid || p.name}|${p.phi || 0}`; if (PH.has(key)) return PH.get(key);
+const PL = new Map();
+function placePhotos(t, p) {
+  const key = p.id + '|' + p.name; if (PL.has(key)) return PL.get(key);
+  const search = async Place => {
+    const c = has(p) ? [p.lat, p.lng] : center(t), req = { textQuery: p.name + (p.addr && !/^[A-Za-z0-9\s,.-]+$/.test(p.addr) ? ' ' + p.addr : ''), fields: ['id', 'photos', 'location'], language: 'ko', maxResultCount: 1 };
+    if (c) req.locationBias = { center: { lat: c[0], lng: c[1] }, radius: has(p) && !p.approx ? 3000 : 30000 };
+    const { places } = await Place.searchByText(req); let place = places && places[0];
+    if (place && place.location && c && km(c, [place.location.lat(), place.location.lng()]) > (has(p) && !p.approx ? 5 : 60)) place = null;
+    if (place && place.id && p.gid !== place.id) { p.gid = place.id; if (!t._ro) save(t); }
+    return place;
+  };
   const pr = phRun(async () => {
     try {
       await loadGoogle(); const { Place } = await google.maps.importLibrary('places'); let place = null;
-      if (p.gid) { place = new Place({ id: p.gid }); await place.fetchFields({ fields: ['photos'] }); }
-      else {
-        const c = has(p) ? [p.lat, p.lng] : center(t), req = { textQuery: p.name + (p.addr && !/^[A-Za-z0-9\s,.-]+$/.test(p.addr) ? ' ' + p.addr : ''), fields: ['id', 'photos', 'location'], language: 'ko', maxResultCount: 1 };
-        if (c) req.locationBias = { center: { lat: c[0], lng: c[1] }, radius: has(p) && !p.approx ? 3000 : 30000 };
-        const { places } = await Place.searchByText(req); place = places && places[0];
-        if (place && place.location && c && km(c, [place.location.lat(), place.location.lng()]) > (has(p) && !p.approx ? 5 : 60)) place = null;
-        if (place && place.id) { p.gid = place.id; if (!t._ro) save(t); }
-      }
-      const ps = place && place.photos || []; if (!ps.length) return null;
-      const ph = ps[(p.phi || 0) % ps.length], a = (ph.authorAttributions || [])[0] || {};
-      return { url: ph.getURI({ maxWidth: 480, maxHeight: 480 }), n: ps.length, i: (p.phi || 0) % ps.length, by: a.displayName || '', byUrl: a.uri || '' };
-    } catch (e) { console.warn('photo', e); PH.delete(key); return null; }
+      if (p.gid) { try { place = new Place({ id: p.gid }); await place.fetchFields({ fields: ['photos'] }); } catch (e) { console.warn('photo id', e); place = null; } }
+      if (!place || !(place.photos || []).length) place = await search(Place);
+      const ps = place && place.photos || []; return ps.length ? ps.slice(0, 10) : null;
+    } catch (e) { console.warn('photo', e); PL.delete(key); return null; }
   });
-  PH.set(key, pr); return pr;
+  PL.set(key, pr); return pr;
+}
+function placePhoto(t, p) {
+  if (!useGoogle() || !p || !p.name) return Promise.resolve(null);
+  return placePhotos(t, p).then(ps => {
+    if (!ps) return null; const i = (p.phi || 0) % ps.length, ph = ps[i], a = (ph.authorAttributions || [])[0] || {};
+    return { url: ph.getURI({ maxWidth: 480, maxHeight: 480 }), n: ps.length, i, by: a.displayName || '', byUrl: a.uri || '' };
+  }).catch(e => { console.warn('photo', e); return null; });
 }
 let phIO = null;
 function loadThumbs(t, root) {
