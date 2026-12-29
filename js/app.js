@@ -373,11 +373,12 @@ function col(t, d) {
 }
 function sortables(t) {
   if (!window.Sortable || t._ro) return;
-  const common = { animation: reduced() ? 0 : 260, easing: 'cubic-bezier(.34,1.56,.64,1)', ghostClass: 'ghost-card', chosenClass: 'chosen-card', delayOnTouchOnly: true, delay: 140, scrollSensitivity: 80, bubbleScroll: true, ...(coarse ? { forceFallback: true, fallbackOnBody: true, fallbackClass: 'drag-ghost' } : {}) };
+  let moveOut = false;
+  const common = { animation: reduced() ? 0 : 260, easing: 'cubic-bezier(.34,1.56,.64,1)', ghostClass: 'ghost-card', chosenClass: 'chosen-card', delayOnTouchOnly: true, delay: 140, scrollSensitivity: 80, bubbleScroll: true, forceFallback: true, fallbackOnBody: true, fallbackTolerance: 5, fallbackClass: 'drag-ghost', onStart: () => { const a = document.activeElement; a && a !== document.body && a.blur(); getSelection()?.removeAllRanges(); $('#toast').classList.remove('show'); document.body.classList.add('plmove'); if (moveOut) document.body.classList.add('plout-on'); } };
   $$('body>.plout').forEach(x => x.remove()); const out = $('#plOut'); if (out && matchMedia('(max-width:900px)').matches) document.body.append(out); /* 좁은 화면은 화면 아래에 고정 */
-  $$('.dlist').forEach(el => Sortable.create(el, { ...common, group: { name: 'plan', pull: true, put: true }, ...(coarse ? { handle: '.grip' } : { filter: 'input,select,button,a', preventOnFilter: false }), onStart: () => document.body.classList.add('plmove'), onEnd: e => { document.body.classList.remove('plmove'); e.to === out ? planOut(t, e.item.dataset.id) : syncDOM(t); }, onAdd: () => syncDOM(t) }));
+  $$('.dlist').forEach(el => Sortable.create(el, { ...common, group: { name: 'plan', pull: true, put: true }, ...(coarse ? { handle: '.grip' } : { filter: e => { const x = e.target.closest('input,select,button,a'); return !!x && (x.tagName !== 'INPUT' || x === document.activeElement); }, preventOnFilter: false }), onChoose: () => { moveOut = true; }, onEnd: e => { document.body.classList.remove('plmove', 'plout-on'); e.to === out ? planOut(t, e.item.dataset.id) : syncDOM(t); }, onAdd: () => syncDOM(t) }));
   if (out) Sortable.create(out, { ...common, animation: 0, sort: false, draggable: '.pc', group: { name: 'plan', pull: true, put: (to, from) => from.el.classList.contains('dlist') } });
-  const sl = $('#savedList'); if (sl) Sortable.create(sl, { ...common, group: { name: 'plan', pull: 'clone', put: false }, sort: false, filter: '.ib', preventOnFilter: false });
+  const sl = $('#savedList'); if (sl) Sortable.create(sl, { ...common, group: { name: 'plan', pull: 'clone', put: false }, sort: false, filter: '.ib', preventOnFilter: false, onChoose: () => { moveOut = false; }, onEnd: () => document.body.classList.remove('plmove', 'plout-on') });
 }
 function syncDOM(t) {
   const next = [];
