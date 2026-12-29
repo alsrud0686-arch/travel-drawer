@@ -1,5 +1,5 @@
 /* 여행서랍 서비스 워커: 늘 최신 파일을 먼저 받고, 인터넷이 없으면 저장해 둔 걸 보여줘요 */
-const V = 'td-app-35';
+const V = 'td-app-36';
 const KEEP = [V, 'td-lib', 'td-tiles', 'td-data'];
 const SHELL = ['./', './index.html', './css/style.css', './js/app.js', './js/pixel.js', './js/config.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 const LIB = /^https:\/\/(cdn\.jsdelivr\.net\/npm\/(leaflet|sortablejs|pretendard)|fonts\.googleapis\.com|fonts\.gstatic\.com|www\.gstatic\.com\/firebasejs\/)/;
@@ -11,10 +11,8 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    const ks = await caches.keys(), old = ks.some(k => /^td-app-(\d|[12]\d|3[0-4])$/.test(k));
+    const ks = await caches.keys();
     await Promise.all(ks.filter(k => !KEEP.includes(k)).map(k => caches.delete(k))); await self.clients.claim();
-    // 스스로 새 버전을 확인하지 못하던 예전 화면은 한 번만 다시 열어줘요
-    if (old) for (const c of await self.clients.matchAll({ type: 'window' })) try { await c.navigate(c.url); } catch (x) { }
   })());
 });
 self.addEventListener('fetch', e => {
