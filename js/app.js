@@ -37,11 +37,11 @@ const dday = t => { const a = pd(t.start); if (!a || t.wish) return ''; const n 
 
 /* ── trips ── */
 function norm(t) {
-  t = Object.assign({ name: '새 여행', en: '', emoji: '✈️', place: '', start: '', end: '', wish: false, people: [], color: 'sky', link: '', note: '', booking: '', diary: {}, budget: { total: 0, items: [] }, pack: [], places: [], plan: [], bookings: [], cover: '', photos: [], center: null, fits: {}, closet: [], looks: {} }, t);
+  t = Object.assign({ name: '새 여행', en: '', emoji: '✈️', place: '', start: '', end: '', wish: false, people: [], color: 'sky', link: '', note: '', booking: '', diary: {}, budget: { total: 0, items: [] }, pack: [], places: [], plan: [], bookings: [], cover: '', photos: [], center: null, fits: {}, closet: [], looks: {}, shop: [], shopTx: {} }, t);
   if (!t.link && t.notion) t.link = t.notion; delete t.notion;
   t.budget = t.budget || { total: 0, items: [] }; t.budget.items = t.budget.items || [];
-  ['pack', 'places', 'plan', 'photos', 'people', 'bookings', 'closet'].forEach(k => { if (!Array.isArray(t[k])) t[k] = []; });
-  ['fits', 'looks'].forEach(k => { if (!isObj(t[k])) t[k] = {}; });
+  ['pack', 'places', 'plan', 'photos', 'people', 'bookings', 'closet', 'shop'].forEach(k => { if (!Array.isArray(t[k])) t[k] = []; });
+  ['fits', 'looks', 'shopTx'].forEach(k => { if (!isObj(t[k])) t[k] = {}; });
   if (!t.diary || typeof t.diary !== 'object') t.diary = {};
   // Firestore는 배열 안의 배열을 못 받아서, 영업시간 구간은 '요일,분,요일,분' 글자로 둬요
   t.places.forEach(p => { if (p && p.hours && Array.isArray(p.hours.per)) p.hours.per = p.hours.per.map(x => Array.isArray(x) ? x.join(',') : x); });
@@ -142,8 +142,9 @@ function leafletMap(el, c, z) {
   L.tileLayer(TILE, { maxZoom: 19, crossOrigin: true, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' }).addTo(m);
   let dead = false, raf = 0;
   const A = {
-    kind: 'osm',
-    pin(ll, n, cls, i, o = {}) { const mk = L.marker(ll, { icon: L.divIcon({ className: '', html: pinHtml(n, cls, i), iconSize: [32, 32], iconAnchor: [16, 39] }), title: o.title || '', draggable: !!o.draggable, zIndexOffset: o.top ? 1000 : 0 }).addTo(m); if (o.onClick) mk.on('click', o.onClick); if (o.onDrag) mk.on('dragend', e => { const p = e.target.getLatLng(); o.onDrag([p.lat, p.lng]); }); },
+    kind: 'osm', pins: {},
+    pin(ll, n, cls, i, o = {}) { const mk = L.marker(ll, { icon: L.divIcon({ className: '', html: pinHtml(n, cls, i), iconSize: [32, 32], iconAnchor: [16, 39] }), title: o.title || '', draggable: !!o.draggable, zIndexOffset: o.top ? 1000 : 0 }).addTo(m); if (o.onClick) mk.on('click', o.onClick); if (o.onDrag) mk.on('dragend', e => { const p = e.target.getLatLng(); o.onDrag([p.lat, p.lng]); }); if (o.id) A.pins[o.id] = (on, c2, drag) => { const e = mk.getElement()?.querySelector('.pin'); if (e) e.className = 'pin still ' + c2; mk.setZIndexOffset(on ? 1000 : 0); mk.dragging && mk.dragging[drag ? 'enable' : 'disable'](); }; },
+    show(ll, fr, zz) { if (dead) return; const sz = m.getSize(); if (zz) { m.setView(ll, Math.max(m.getZoom(), zz), { animate: false }); m.panBy([sz.x / 2 - fr.x, sz.y / 2 - fr.y], { animate: false }); return; } const q = m.latLngToContainerPoint(ll); if (q.x < fr.l || q.x > fr.r || q.y < fr.t || q.y > fr.b) m.panBy([q.x - fr.x, q.y - fr.y], { animate: !reduced() }); },
     line(pts, d, road) { L.polyline(pts, { className: 'route' + (road ? ' road' : '') + ' d' + (((d || 1) - 1) % 5 + 1), interactive: false }).addTo(m); },
     fit(pts, cc, zz, mx = 14) { if (pts.length > 1) m.fitBounds(L.latLngBounds(pts), { padding: [50, 50], maxZoom: mx, animate: false }); else if (pts.length === 1) m.setView(pts[0], 13, { animate: false }); else if (cc) m.setView(cc, zz || 10, { animate: false }); },
     view(ll, zz) { m.setView(ll, Math.max(m.getZoom(), zz), { animate: false }); },
@@ -177,16 +178,21 @@ function googleMap(el, c, z) {
       let drag = null;
       d.addEventListener('pointerdown', e => { if (!this.o.draggable) return; const r = el.getBoundingClientRect(), tip = this.getProjection().fromLatLngToContainerPixel(this.pos); drag = { dx: e.clientX - r.left - tip.x, dy: e.clientY - r.top - tip.y, moved: false }; d.setPointerCapture(e.pointerId); });
       d.addEventListener('pointermove', e => { if (!drag) return; const r = el.getBoundingClientRect(); const ll = this.getProjection().fromContainerPixelToLatLng(new g.Point(e.clientX - r.left - drag.dx, e.clientY - r.top - drag.dy)); if (ll) { this.pos = ll; drag.moved = true; this.draw(); } });
-      d.addEventListener('pointerup', () => { if (!drag) return; const mv = drag.moved; drag = null; if (mv && this.o.onDrag) this.o.onDrag([this.pos.lat(), this.pos.lng()]); else this.o.onClick && this.o.onClick(); });
-      if (!this.o.draggable && this.o.onClick) d.addEventListener('click', () => this.o.onClick());
+      d.addEventListener('pointerup', () => { if (!drag) return; const mv = drag.moved; drag = null; if (mv && this.o.onDrag) this.o.onDrag([this.pos.lat(), this.pos.lng()]); else { this._t = Date.now(); this.o.onClick && this.o.onClick(); } });
+      if (this.o.onClick) d.addEventListener('click', () => { if (!this.o.draggable && Date.now() - (this._t || 0) > 400) this.o.onClick(); });
     }
     draw() { const p = this.getProjection()?.fromLatLngToDivPixel(this.pos); if (p && this.div) { this.div.style.left = (p.x - this.ax) + 'px'; this.div.style.top = (p.y - this.ay) + 'px'; } }
     onRemove() { this.div?.remove(); this.div = null; }
     move(ll) { this.pos = LL(ll); this.draw(); }
   }
   const A = {
-    kind: 'google',
-    pin(ll, n, cls, i, o = {}) { items.push(new Html(ll, pinHtml(n, cls, i), 16, 39, { ...o, z: o.top ? 20 : 10 })); },
+    kind: 'google', pins: {},
+    pin(ll, n, cls, i, o = {}) { const k = new Html(ll, pinHtml(n, cls, i), 16, 39, { ...o, z: o.top ? 20 : 10 }); items.push(k); if (o.id) A.pins[o.id] = (on, c2, drag) => { k.o.draggable = drag; k.o.z = on ? 20 : 10; if (!k.div) return; k.div.style.zIndex = k.o.z; k.div.style.cursor = 'pointer'; const e = k.div.querySelector('.pin'); if (e) e.className = 'pin still ' + c2; }; A._pj = k; },
+    show(ll, fr, zz) {
+      if (dead) return; const W = el.clientWidth, H = el.clientHeight;
+      if (zz) { if (map.getZoom() < zz) map.setZoom(zz); map.setCenter(LL(ll)); map.panBy(W / 2 - fr.x, H / 2 - fr.y); return; }
+      const q = A._pj && A._pj.getProjection()?.fromLatLngToContainerPixel(LL(ll)); if (!q) return; if (q.x < fr.l || q.x > fr.r || q.y < fr.t || q.y > fr.b) map.panBy(q.x - fr.x, q.y - fr.y);
+    },
     line(pts, d, road) {
       const col = dayColor(d);
       if (road) { items.push(new g.Polyline({ map, path: pts.map(LL), strokeColor: col, strokeOpacity: .85, strokeWeight: 5, clickable: false })); return; }
@@ -312,8 +318,8 @@ function tMap(t) {
     if (!m) return;
     const pts = []; let k = 0;
     ps.forEach(p => {
-      if (!has(p)) return; const on = S.sel === p.id; const cls = on ? 'on' : p.cat === '숙소' ? 'stay' : daysOf(t, p.id).length ? '' : 'soft';
-      m.pin([p.lat, p.lng], num[p.id], cls, k++, { title: p.name, draggable: on && !t._ro, top: on, onClick: () => { S.sel = p.id; tMap(t); }, onDrag: ll => { p.lat = +ll[0].toFixed(6); p.lng = +ll[1].toFixed(6); delete p.approx; save(t); toast(`‘${p.name}’ 위치를 옮겼어요`); } });
+      if (!has(p)) return; const on = S.sel === p.id, cls = pinCls(t, p);
+      m.pin([p.lat, p.lng], num[p.id], cls, k++, { id: p.id, title: p.name, draggable: on && !t._ro, top: on, onClick: () => pickSel(p.id), onDrag: ll => { p.lat = +ll[0].toFixed(6); p.lng = +ll[1].toFixed(6); delete p.approx; save(t); toast(`‘${p.name}’ 위치를 옮겼어요`); } });
       if (nearC(t, p)) pts.push([p.lat, p.lng]);
     });
     let line = [];
@@ -322,16 +328,35 @@ function tMap(t) {
       days.forEach(d => { const l = dayLine(t, d).map(x => [x.p.lat, x.p.lng]); if (l.length > 1) { m.line(l, d); if (typeof S.day === 'number') line = l; } });
     }
     const sp = S.sel && pById(t, S.sel);
-    const tf = () => { if (sp && has(sp)) m.view([sp.lat, sp.lng], 12); else m.fit(pts, center(t), 10); };
+    const tf = () => { if (sp && has(sp)) m.show([sp.lat, sp.lng], freeBox(), 12); else m.fit(pts, center(t), 10); };
     tf(); m.refresh(tf); m.jet(line); m.cursor(!!S.pick);
-    m.onClick(ll => { if (!S.pick) return; const p = pById(t, S.pick); if (p) { p.lat = +ll[0].toFixed(6); p.lng = +ll[1].toFixed(6); delete p.approx; save(t); toast(`‘${p.name}’ 위치를 정했어요`); S.sel = p.id; } S.pick = null; tMap(t); });
+    m.onClick(ll => { if (!S.pick) { if (S.sel) pickSel(null); return; } const p = pById(t, S.pick); if (p) { p.lat = +ll[0].toFixed(6); p.lng = +ll[1].toFixed(6); delete p.approx; save(t); toast(`‘${p.name}’ 위치를 정했어요`); S.sel = p.id; } S.pick = null; tMap(t); });
   });
+}
+const pinCls = (t, p) => S.sel === p.id ? 'on' : p.cat === '숙소' ? 'stay' : daysOf(t, p.id).length ? '' : 'soft';
+/* 카드에 안 가리는 빈 곳: 넓은 화면은 카드 오른쪽, 좁은 화면은 카드 위쪽 */
+function freeBox() {
+  const M = $('#tmap'), D = $('#det .det'), W = M?.clientWidth || 600, H = M?.clientHeight || 440; let l = 34, r = W - 34, t = 96, b = H - 24;
+  if (D && S.sel && M) { const a = M.getBoundingClientRect(), d = D.getBoundingClientRect(), right = d.right - a.left, top = d.top - a.top; if (W - right > 220) l = right + 34; else b = Math.max(t + 20, top - 14); }
+  return { l, r, t, b, x: (l + r) / 2, y: Math.min(b, (t + b) / 2 + 12) };
+}
+/* 장소 고르기: 지도를 새로 그리지 않고 핀과 카드만 바꿔요 */
+function pickSel(id, far) {
+  const t = T(), m = MAPS.t; if (!t) return; const old = S.sel; S.sel = id; if (!far) S.detx = false;
+  if (!m || !m.pins || S.tab !== 'map' || S.pick || !$('#det')) { tMap(t); return; }
+  [old, id].forEach(k => { const p = k && pById(t, k); if (p && m.pins[k]) m.pins[k](S.sel === k, pinCls(t, p), S.sel === k && !t._ro); });
+  $$('#items .it').forEach(x => { const on = x.dataset.id === id; x.setAttribute('aria-current', on); if (on && far !== 'list') { const b = $('#items'); if (b.scrollHeight > b.clientHeight) b.scrollTo({ top: x.offsetTop - b.offsetTop - 60, behavior: reduced() ? 'auto' : 'smooth' }); } });
+  det(t); const p = id && pById(t, id); if (has(p)) m.show([p.lat, p.lng], freeBox(), far ? 12 : 0);
 }
 function det(t) {
   const el = $('#det'); if (!el) return; const p = S.sel && pById(t, S.sel);
-  if (!p) { el.innerHTML = `<div class="det"><b>장소를 누르면, 여행이 펼쳐져요.</b><p class="muted">지도 핀이나 왼쪽 장소를 선택해보세요.</p></div>`; return; }
-  const ds = daysOf(t, p.id);
-  el.innerHTML = `<div class="det">${useGoogle() ? `<div class="detph" data-id="${h(p.id)}"></div>` : ''}<span class="muted" style="font-size:13px">${h(p.cat)}${ds.length ? ' · ' + ds.map(d => 'DAY ' + d).join(' · ') : ' · 일정 미정'}</span><h3>${h(p.name)}</h3>${p.memo ? `<p>${h(p.memo)}</p>` : ''}${p.addr ? `<p class="muted">${h(p.addr)}</p>` : ''}${hrsDet(t, p, ds)}${!has(p) ? '<p style="color:var(--warn)">아직 지도에 위치가 없어요.</p>' : p.approx ? '<p class="muted">대략 위치예요. 핀을 끌어서 정확히 옮겨주세요.</p>' : ''}<div class="acts"><button class="btn sm ${p.visited ? 'pri' : ''}" data-a="visit" data-id="${h(p.id)}">${p.visited ? '✓ 다녀왔어요' : '방문 체크'}</button><button class="btn sm" data-a="fav" data-id="${h(p.id)}" aria-label="기대되는 곳"><span class="heart">${p.fav ? '♥' : '♡'}</span></button><button class="btn sm" data-a="pick" data-id="${h(p.id)}">${ic('target')}${has(p) ? '위치 다시 찍기' : '지도에서 찍기'}</button><button class="btn sm" data-a="editPlace" data-id="${h(p.id)}">${ic('edit')}수정</button>${has(p) ? `<a class="btn sm ghost" href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}" target="_blank" rel="noopener">길찾기</a>` : ''}${p.link && /^https?:\/\//.test(p.link) ? `<a class="btn sm ghost" href="${h(p.link)}" target="_blank" rel="noopener">${ic('link')}원래 링크</a>` : ''}<button class="ib" data-a="desel" aria-label="닫기">${ic('x')}</button></div></div>`; detPhoto(t, p);
+  if (!p) { el.innerHTML = '<div class="det dhint">핀이나 장소를 누르면 정보가 떠요</div>'; return; }
+  const ds = daysOf(t, p.id), ps = shown(t), i = ps.indexOf(p), num = has(p) && i >= 0 ? ps.slice(0, i + 1).filter(has).length : 0, dt = ds.length && dayDate(t, ds[0]) || new Date(), hr = p.hours ? hrsAt(p, dt) : null, line = hr && hr.closed ? '쉬는 날' : p.hours ? hrsLine(p, dt) : '';
+  el.innerHTML = `<div class="det dcard${S.detx ? ' dx' : ''}"><div class="dtop"><span class="dth">${thumb(p)}</span><div class="dtx"><span class="muted">${h(p.cat)}${ds.length ? ' · ' + ds.map(d => 'DAY ' + d).join(' · ') : ' · 일정 미정'}</span><h3>${num ? `<i>${num}</i>` : ''}${h(p.name)}</h3><span class="dhr">${line ? `<span class="${hr && hr.closed ? 'no' : ''}">${ds.length && dayDate(t, ds[0]) ? 'DAY ' + ds[0] : '오늘'} ${h(line)}</span>` : ''}${p.rating ? `<span>★ ${(+p.rating).toFixed(1)}${p.nrat ? ` (${(+p.nrat).toLocaleString()})` : ''}</span>` : ''}</span></div><button class="ib" data-a="desel" aria-label="닫기">${ic('x')}</button></div>
+  <div class="dmore">${useGoogle() ? `<div class="detph" data-id="${h(p.id)}"></div>` : ''}${p.memo ? `<p>${h(p.memo)}</p>` : ''}${p.addr ? `<p class="muted">${h(p.addr)}</p>` : ''}${hrsDet(t, p, ds)}${!has(p) ? '<p style="color:var(--warn)">아직 지도에 위치가 없어요.</p>' : p.approx ? '<p class="muted">대략 위치예요. 핀을 끌어서 정확히 옮겨주세요.</p>' : ''}<div class="acts"><button class="btn sm ${p.visited ? 'pri' : ''}" data-a="visit" data-id="${h(p.id)}">${p.visited ? '✓ 다녀왔어요' : '방문 체크'}</button><button class="btn sm" data-a="fav" data-id="${h(p.id)}" aria-label="기대되는 곳"><span class="heart">${p.fav ? '♥' : '♡'}</span></button><button class="btn sm" data-a="pick" data-id="${h(p.id)}">${ic('target')}${has(p) ? '위치 다시 찍기' : '지도에서 찍기'}</button><button class="btn sm" data-a="editPlace" data-id="${h(p.id)}">${ic('edit')}수정</button>${p.link && /^https?:\/\//.test(p.link) ? `<a class="btn sm ghost" href="${h(p.link)}" target="_blank" rel="noopener">${ic('link')}원래 링크</a>` : ''}</div></div>
+  <div class="dbar">${ps.length > 1 && i >= 0 ? `<button class="ib" data-a="detGo" data-k="-1" aria-label="이전 장소">${ic('chev', 'i', 'transform:rotate(90deg)')}</button><button class="ib" data-a="detGo" data-k="1" aria-label="다음 장소">${ic('chev', 'i', 'transform:rotate(-90deg)')}</button>` : ''}<span></span><button class="btn sm ghost" data-a="detMore" aria-expanded="${!!S.detx}">${S.detx ? '접기' : '더 보기'}</button>${has(p) ? `<a class="btn sm" href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}${p.gid ? '&query_place_id=' + encodeURIComponent(p.gid) : ''}" target="_blank" rel="noopener">길찾기</a>` : ''}</div></div>`;
+  if (S.detx) detPhoto(t, p);
+  if (useGoogle()) { const q = $('.dth [data-ph]', el); placePhoto(t, p).then(r => { if (!r || !q || !q.isConnected) return; const im = new Image(); im.onload = () => { q.style.backgroundImage = `url("${r.url}")`; q.classList.add('ph'); }; im.src = r.url; if (r.by) q.title = `사진: ${r.by} · Google`; }); }
 }
 
 /* plan tab */
@@ -415,8 +440,9 @@ function tBudget(t) {
 /* pack tab */
 const PACK_TEMPLATE = [['공동 준비물', ['보조배터리', '충전기', '상비약', '우산']], ['출발 전 할 일', ['항공권 예매', '숙소 예약', '출발 전날 날씨 확인']]];
 function tPack(t) {
+  if (S.packm === 'shop' && !t._ro) { tShop(t); return; }
   const groups = [...new Set(t.pack.map(x => x.group))], done = t.pack.filter(x => x.done).length;
-  $('#tbody').innerHTML = `<div class="packh"><div><h2>여행 준비물</h2><span class="muted" style="font-size:14px"><span data-count="${done}">0</span> / ${t.pack.length}개 준비 완료</span></div><form class="addrow" id="packForm" style="grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;min-width:min(100%,520px)"><input id="kGroup" list="kGroups" placeholder="묶음 (예: 공동 준비물)" aria-label="묶음" value="${h(S.lastGroup || groups[0] || '공동 준비물')}"><datalist id="kGroups">${groups.map(g => `<option value="${h(g)}">`).join('')}</datalist><input id="kText" placeholder="준비물" required aria-label="준비물"><button class="btn pri" type="submit">${ic('plus')}추가</button></form></div><div class="meter" style="margin-bottom:22px"><i data-w="${t.pack.length ? done / t.pack.length * 100 : 0}"></i></div><div class="groups">${groups.map((g, i) => { const all = t.pack.filter(x => x.group === g), dn = all.filter(x => x.done).length; return `<section class="grp ${dn === all.length ? 'full' : ''}" style="--i:${i}"><h3>${ic('bag')}${h(g)} <small class="muted" style="margin-left:auto;font-size:13px;font-weight:400">${dn}/${all.length}</small></h3>${all.map(x => `<div class="ck ${x.done ? 'done' : ''}"><label><input type="checkbox" data-f="ck" data-id="${h(x.id)}" ${x.done ? 'checked' : ''}><span>${h(x.text)}</span></label><button class="x" data-a="rmPack" data-id="${h(x.id)}" aria-label="${h(x.text)} 삭제">${ic('x')}</button></div>`).join('')}</section>`; }).join('') || `<div class="empty">아직 준비물이 없어요.<button class="btn ghost" data-a="packTemplate">${ic('sparkle')}기본 준비물 넣기</button></div>`}</div>`;
+  $('#tbody').innerHTML = shopSeg(t) + `<div class="packh"><div><h2>여행 준비물</h2><span class="muted" style="font-size:14px"><span data-count="${done}">0</span> / ${t.pack.length}개 준비 완료</span></div><form class="addrow" id="packForm" style="grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;min-width:min(100%,520px)"><input id="kGroup" list="kGroups" placeholder="묶음 (예: 공동 준비물)" aria-label="묶음" value="${h(S.lastGroup || groups[0] || '공동 준비물')}"><datalist id="kGroups">${groups.map(g => `<option value="${h(g)}">`).join('')}</datalist><input id="kText" placeholder="준비물" required aria-label="준비물"><button class="btn pri" type="submit">${ic('plus')}추가</button></form></div><div class="meter" style="margin-bottom:22px"><i data-w="${t.pack.length ? done / t.pack.length * 100 : 0}"></i></div><div class="groups">${groups.map((g, i) => { const all = t.pack.filter(x => x.group === g), dn = all.filter(x => x.done).length; return `<section class="grp ${dn === all.length ? 'full' : ''}" style="--i:${i}"><h3>${ic('bag')}${h(g)} <small class="muted" style="margin-left:auto;font-size:13px;font-weight:400">${dn}/${all.length}</small></h3>${all.map(x => `<div class="ck ${x.done ? 'done' : ''}"><label><input type="checkbox" data-f="ck" data-id="${h(x.id)}" ${x.done ? 'checked' : ''}><span>${h(x.text)}</span></label><button class="x" data-a="rmPack" data-id="${h(x.id)}" aria-label="${h(x.text)} 삭제">${ic('x')}</button></div>`).join('')}</section>`; }).join('') || `<div class="empty">아직 준비물이 없어요.<button class="btn ghost" data-a="packTemplate">${ic('sparkle')}기본 준비물 넣기</button></div>`}</div>`;
   requestAnimationFrame(() => requestAnimationFrame(() => $$('[data-w]').forEach(e => e.style.width = e.dataset.w + '%')));
 }
 
@@ -544,7 +570,9 @@ document.addEventListener('click', e => {
     go: () => go(b.dataset.v), newTrip: () => tripForm(null), editTrip: () => tripForm(t), open: () => open(id),
     tab: () => { S.tab = k; go(k); }, ast: () => { S.ast = k; rArchive(); motion.after(); }, ay: () => { S.ay = k; rArchive(); motion.after(); },
     day: () => { S.day = k === 'all' || k === 'none' ? k : +k; if (S.tab === 'plan' && typeof S.day === 'number') S.rday = S.day; render(); },
-    cat: () => { S.cat = k; tMap(t); }, sel: () => { S.sel = S.sel === id ? null : id; tMap(t); }, desel: () => { S.sel = null; tMap(t); }, toggleRoute: () => { S.route = !S.route; tMap(t); },
+    cat: () => { S.cat = k; tMap(t); }, sel: () => pickSel(S.sel === id ? null : id, 'list'), desel: () => pickSel(null),
+    detMore: () => { S.detx = !S.detx; det(t); const p = pById(t, S.sel); if (has(p) && MAPS.t && MAPS.t.show) MAPS.t.show([p.lat, p.lng], freeBox(), 0); $('.dbar [data-a=detMore]')?.focus({ preventScroll: true }); },
+    detGo: () => { const ps = shown(t), i = ps.findIndex(x => x.id === S.sel); if (i < 0) return; const n = ps[(i + +k + ps.length) % ps.length], x = S.detx; pickSel(n.id, 'nav'); if (S.detx !== x) { S.detx = x; det(t); } $(`.dbar [data-k="${k}"]`)?.focus({ preventScroll: true }); }, toggleRoute: () => { S.route = !S.route; tMap(t); },
     visit: () => { const p = pById(t, id); p.visited = !p.visited; save(t); if (p.visited) confetti(e.clientX, e.clientY, 30); render(); },
     fav: () => { const p = pById(t, id); p.fav = !p.fav; save(t); tMap(t); },
     addPlace: () => placeForm(null), fillHours: () => fillHours(t), loadHours: () => loadHours(t, id), editPlace: () => placeForm(pById(t, id)),
@@ -588,7 +616,7 @@ document.addEventListener('click', e => {
     fxManual: () => { const c = t.budget.cur, r = krwPer(c, t), u = r && r < .1 ? 1000 : r && r < 1 ? 100 : 1; modal(`<h2>환율 직접 정하기<button type="button" class="ib" data-a="mclose" aria-label="닫기">${ic('x')}</button></h2><form id="fxf"><label>${u.toLocaleString('ko-KR')} ${c}는 몇 원인가요?<input id="fxv" type="number" step="any" inputmode="decimal" min="0" value="${r ? +(r * u).toFixed(4) : ''}" required></label><p class="hint" style="margin:0">환전 영수증의 환율을 넣으면 실제로 쓴 돈과 더 가깝게 계산돼요. 이미 기록한 지출 금액은 바뀌지 않아요.</p><div class="foot2"><button type="button" class="btn ghost" data-a="mclose">취소</button><button class="btn pri">저장</button></div></form>`); $('#fxf').onsubmit = ev => { ev.preventDefault(); const v = +$('#fxv').value; if (!(v > 0)) return; t.budget.fx = Object.assign({}, t.budget.fx, { [c]: v / u }); save(t); close(); tBudget(t); motion.after(); }; },
     fxAuto: () => { if (t.budget.fx) delete t.budget.fx[t.budget.cur]; save(t); tBudget(t); motion.after(); },
     copySettle: () => copyText(settleText(t), '정산 내용을 복사했어요 · 카톡에 붙여넣어 보세요'),
-    ...fitActs(t, b, id, k), ...talkActs(t, b, id, k), ...nearActs(t, b, id, k),
+    ...fitActs(t, b, id, k), ...talkActs(t, b, id, k), ...nearActs(t, b, id, k), ...shopActs(t, b, id, k),
     export: exportAll, import: () => $('#importFile').click(), mapSettings
   };
   if (t && t._ro && S.view === 'trip' && !RO_OK.has(a) && A[a]) { toast('보기 전용이에요 · 초대받은 사람만 고칠 수 있어요'); return; }
@@ -636,6 +664,7 @@ document.addEventListener('submit', e => {
     if (cur !== 'KRW') { it.cur = cur; it.orig = orig; } if (payer) it.payer = payer; if (on.length && on.length < sp.length) it.split = on.map(x => x.dataset.p);
     S.lastPayer = payer; S.lastCur = cur; S.lastCat = it.cat; t.budget.items.push(it); save(t); tBudget(t); motion.after(); $('#eLabel').focus();
   }
+  if (e.target.id === 'shopForm') { e.preventDefault(); shopAdd(t); return; }
   if (e.target.id === 'packForm') { e.preventDefault(); const g = $('#kGroup').value.trim() || '준비물', x = $('#kText').value.trim(); if (!x) return; S.lastGroup = g; t.pack.push({ id: uid(), group: g, text: x, done: false }); save(t); tPack(t); motion.after(); $('#kText').focus(); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modal').innerHTML) close(); if (e.key === 'Enter' && e.target.matches('.pc input')) e.target.blur(); });
@@ -1507,8 +1536,8 @@ async function pasteLink() {
 }
 
 /* ── 공개 보기: 누구나 보고, 고치기는 초대받은 사람만 ── */
-const RO_OK = new Set(['reload', 'near', 'nearRe', 'nearCat', 'nearClosed', 'nearSee', 'fitDay', 'fitWho', 'nextPhoto', 'bkType', 'go', 'newTrip', 'open', 'tab', 'ast', 'ay', 'day', 'cat', 'sel', 'desel', 'toggleRoute', 'rday', 'mode', 'roadCalc', 'tday', 'locate', 'copy', 'copyRules', 'account', 'setup', 'signin', 'signout', 'upAll', 'install', 'export', 'import', 'mapSettings', 'openToday', 'share', 'copyPub', 'pubAll']);
-const pubCopy = t => { const o = strip(t); delete o.booking; delete o.budget; o.link = ''; (o.places || []).forEach(p => { delete p.link; }); o.bookings = (o.bookings || []).map(b => ({ id: b.id, type: b.type, title: b.title, date: b.date || '', time: b.time || '', end: b.end || '', endTime: b.endTime || '', where: b.where || '', f: Object.fromEntries(Object.entries(b.f || {}).filter(([k]) => ['airline', 'flight', 'number', 'mode', 'from', 'to', 'company', 'car', 'room'].includes(k))) })); o.photos = []; o.cover = '';
+const RO_OK = new Set(['reload', 'detMore', 'detGo', 'near', 'nearRe', 'nearCat', 'nearClosed', 'nearSee', 'fitDay', 'fitWho', 'nextPhoto', 'bkType', 'go', 'newTrip', 'open', 'tab', 'ast', 'ay', 'day', 'cat', 'sel', 'desel', 'toggleRoute', 'rday', 'mode', 'roadCalc', 'tday', 'locate', 'copy', 'copyRules', 'account', 'setup', 'signin', 'signout', 'upAll', 'install', 'export', 'import', 'mapSettings', 'openToday', 'share', 'copyPub', 'pubAll']);
+const pubCopy = t => { const o = strip(t); delete o.booking; delete o.budget; delete o.shop; delete o.shopTx; o.link = ''; (o.places || []).forEach(p => { delete p.link; }); o.bookings = (o.bookings || []).map(b => ({ id: b.id, type: b.type, title: b.title, date: b.date || '', time: b.time || '', end: b.end || '', endTime: b.endTime || '', where: b.where || '', f: Object.fromEntries(Object.entries(b.f || {}).filter(([k]) => ['airline', 'flight', 'number', 'mode', 'from', 'to', 'company', 'car', 'room'].includes(k))) })); o.photos = []; o.cover = '';
   // 예약에서 온 일정 메모(예약번호·좌석)는 빼고, 직접 적은 글에 예약번호가 있어도 가려요
   const codes = (t.bookings || []).map(b => String(b.code || '').trim()).filter(c => c.length >= 4), hide = v => typeof v === 'string' ? codes.reduce((x, c) => x.split(c).join('(비공개)'), v) : v;
   (o.plan || []).forEach(x => { if (x.bk) x.memo = ''; x.memo = hide(x.memo); x.title = hide(x.title); }); (o.places || []).forEach(p => { p.memo = hide(p.memo); }); (o.pack || []).forEach(p => { p.text = hide(p.text); }); o.note = hide(o.note); for (const d in o.diary || {}) o.diary[d] = hide(o.diary[d]);
@@ -1906,10 +1935,10 @@ function fitPhotoForm(t) {
 /* ── 채팅 + 수정 기록 ── */
 // 여행마다 trips/{id}/chat, trips/{id}/log 에 쌓여요. 함께하는 사람만 읽을 수 있고 공개 보기에는 나가지 않아요.
 const TK = { id: null, tab: 'chat', open: false, chat: [], log: [], nc: 100, nl: 150, moreC: false, moreL: false, who: 'all', exp: null, ref: null, pick: false, drafts: {}, subs: [], old: false, ready: false, last: {}, rv: {} };
-const LG_LIST = { places: '장소', plan: '일정', bookings: '예약', pack: '준비물', items: '지출', closet: '옷장' };
-const LG_SKIP = { places: ['gid', 'rating', 'nrat', 'hrsNone', 'closed', 'approx', 'web'], bookings: ['exp', 'noPlan'], plan: ['bk'] };
-const LG_INFO = ['id', 'updated', 'created', 'cover', 'photos', 'center', 'notion', 'places', 'plan', 'bookings', 'pack', 'closet', 'budget', 'diary', 'fits', 'looks'];
-const LG_F = { day: '날짜', time: '시간', title: '제목', memo: '메모', place: '장소', name: '이름', cat: '분류', addr: '주소', lat: '지도 위치', lng: '지도 위치', link: '링크', hours: '영업시간', phone: '전화번호', fav: '기대되는 곳', visited: '방문 체크', done: '챙김 체크', text: '내용', group: '묶음', label: '항목', amount: '금액', payer: '낸 사람', split: '나눈 사람', cur: '통화', orig: '현지 금액', date: '날짜', code: '예약번호', end: '끝나는 날', endTime: '끝나는 시간', where: '주소', price: '금액', type: '종류', start: '시작일', emoji: '아이콘', people: '함께하는 사람', color: '색', wish: '가고 싶은 곳', pub: '공개 보기', note: '메모', booking: '예약 메모', en: '영어 이름', total: '총예산', f: '예약 내용', slot: '옷 종류', c: '색', s: '모양' };
+const LG_LIST = { places: '장소', plan: '일정', bookings: '예약', pack: '준비물', items: '지출', closet: '옷장', shop: '살 것' };
+const LG_SKIP = { shop: ['at'], places: ['gid', 'rating', 'nrat', 'hrsNone', 'closed', 'approx', 'web'], bookings: ['exp', 'noPlan'], plan: ['bk'] };
+const LG_INFO = ['id', 'updated', 'created', 'cover', 'photos', 'center', 'notion', 'places', 'plan', 'bookings', 'pack', 'closet', 'budget', 'diary', 'fits', 'looks', 'shop', 'shopTx'];
+const LG_F = { cnt: '개수', store: '가게', who: '누구 것', ask: '부탁', day: '날짜', time: '시간', title: '제목', memo: '메모', place: '장소', name: '이름', cat: '분류', addr: '주소', lat: '지도 위치', lng: '지도 위치', link: '링크', hours: '영업시간', phone: '전화번호', fav: '기대되는 곳', visited: '방문 체크', done: '챙김 체크', text: '내용', group: '묶음', label: '항목', amount: '금액', payer: '낸 사람', split: '나눈 사람', cur: '통화', orig: '현지 금액', date: '날짜', code: '예약번호', end: '끝나는 날', endTime: '끝나는 시간', where: '주소', price: '금액', type: '종류', start: '시작일', emoji: '아이콘', people: '함께하는 사람', color: '색', wish: '가고 싶은 곳', pub: '공개 보기', note: '메모', booking: '예약 메모', en: '영어 이름', total: '총예산', f: '예약 내용', slot: '옷 종류', c: '색', s: '모양' };
 const NUM_B = [1, 1, 0, 1, 0, 0, 1, 1, 1, 0], NUM_L = [0, 1, 0, 0, 0, 0, 0, 1, 1, 0];
 function batchim(s) { const m = String(s || '').replace(/[^가-힣a-zA-Z0-9]+$/, ''), c = m.charCodeAt(m.length - 1); if (c >= 0xac00 && c <= 0xd7a3) { const k = (c - 0xac00) % 28; return [k > 0, k === 8]; } if (/\d$/.test(m)) { const n = +m.slice(-1); return [!!NUM_B[n], !!NUM_L[n]]; } return null; }
 const eul = s => { const b = batchim(s); return s + (b ? (b[0] ? '을' : '를') : '을(를)'); };
@@ -1936,7 +1965,7 @@ function lgDiff(b, a) {
   return out;
 }
 const lgKeys = c => [...new Set(Object.keys(c.a || {}).map(f => LG_F[f] || '내용'))];
-function lgWhere(c) { const d = c.k === 'plan' ? (c.op === 'order' ? c.d : c.op === 'edit' ? c.d : (c.a || c.b).day) : c.k === 'diary' ? c.id : c.k === 'fits' ? c.id.split('|')[0] : ''; return ({ plan: '일정', places: '장소 지도', bookings: '예약', pack: '준비물', items: '예산·정산', budget: '예산·정산', closet: '코디', fits: '코디', looks: '코디', diary: '여행 노트', info: '여행 정보' })[c.k] + (d ? ' DAY ' + d : ''); }
+function lgWhere(c) { const d = c.k === 'plan' ? (c.op === 'order' ? c.d : c.op === 'edit' ? c.d : (c.a || c.b).day) : c.k === 'diary' ? c.id : c.k === 'fits' ? c.id.split('|')[0] : ''; return ({ plan: '일정', places: '장소 지도', bookings: '예약', pack: '준비물', shop: '쇼핑리스트', items: '예산·정산', budget: '예산·정산', closet: '코디', fits: '코디', looks: '코디', diary: '여행 노트', info: '여행 정보' })[c.k] + (d ? ' DAY ' + d : ''); }
 function lgText(c) {
   if (c.op === 'order') return `DAY ${c.d} 순서를 바꿨어요`;
   if (c.k === 'diary') return !c.a.v ? `DAY ${c.id} 기록을 지웠어요` : `DAY ${c.id} 기록을 ${c.b.v ? '고쳤어요' : '썼어요'}`;
@@ -1944,6 +1973,7 @@ function lgText(c) {
   if (c.k === 'looks') return `${c.id} 머리를 바꿨어요`;
   if (c.op === 'add' || c.op === 'del') { const n = lgName(c.k, c.a || c.b); return `${eul(n)} ${c.op === 'del' ? '지웠어요' : c.k === 'plan' || c.k === 'places' ? '담았어요' : '넣었어요'}`; }
   const ks = lgKeys(c), f = Object.keys(c.a);
+  if (c.k === 'shop' && f.includes('done')) return c.a.done ? `${eul(c.n)} 샀어요` : `${eul(c.n)} 안 산 걸로 바꿨어요`;
   if (c.k === 'info' || c.k === 'budget') return ks.length === 1 ? `${eul(ks[0])} 바꿨어요` : c.k === 'info' ? '여행 정보를 고쳤어요' : '예산 설정을 고쳤어요';
   if (f.length === 1) {
     if (f[0] === 'day') return `${eul(c.n)} ${euro('DAY ' + c.a.day)} 옮겼어요`;
@@ -2015,7 +2045,7 @@ function lgRevert(e) {
 function lgVal(t, c, f, v) {
   if (v === null || v === undefined || v === '' || v === false) return '없음'; if (v === true) return '켬';
   if (f === 'day') return 'DAY ' + v; if (f === 'place' && c.k === 'plan') { const p = pById(t, v); return p ? p.name : '지워진 장소'; }
-  if (f === 'hours') return (v.txt || []).join(', '); if (f === 'amount' || f === 'total') return won(v); if (Array.isArray(v)) return v.join(', ');
+  if (f === 'price' && c.k === 'shop') return shY(t, v); if (f === 'done' && c.k === 'shop') return '샀어요'; if (f === 'hours') return (v.txt || []).join(', '); if (f === 'amount' || f === 'total') return won(v); if (Array.isArray(v)) return v.join(', ');
   if (f === 'f') return Object.values(v).filter(Boolean).join(' · ') || '없음'; if (typeof v === 'object') return '설정한 값'; return String(v);
 }
 function lgSide(t, cs, w) {
@@ -2134,8 +2164,8 @@ function tkStamp() {
 }
 function tkGoTo(k, id) {
   const t = T(); if (!t) return; if (!tkWide()) { TK.open = false; tkShow(); tkBadge(); }
-  const tab = { plan: 'plan', places: 'map', bookings: 'book', pack: 'pack', items: 'budget', budget: 'budget', closet: 'fit', fits: 'fit', looks: 'fit', diary: 'note', info: S.tab }[k] || S.tab;
-  if (k === 'plan') { S.day = 'all'; if (!/^order/.test(id) && !t.plan.some(x => x.id === id)) { toast('지금은 지워진 일정이에요'); return; } } if (k === 'places') { if (!pById(t, id)) { toast('지금은 지워진 장소예요'); return; } S.sel = id; S.day = 'all'; S.cat = '전체'; S.q = ''; } if (k === 'fits') { S.fday = +id.split('|')[0]; S.fwho = id.split('|')[1]; }
+  const tab = { plan: 'plan', places: 'map', bookings: 'book', pack: 'pack', shop: 'pack', items: 'budget', budget: 'budget', closet: 'fit', fits: 'fit', looks: 'fit', diary: 'note', info: S.tab }[k] || S.tab;
+  if (k === 'shop' || k === 'pack') S.packm = k; if (k === 'plan') { S.day = 'all'; if (!/^order/.test(id) && !t.plan.some(x => x.id === id)) { toast('지금은 지워진 일정이에요'); return; } } if (k === 'places') { if (!pById(t, id)) { toast('지금은 지워진 장소예요'); return; } S.sel = id; S.day = 'all'; S.cat = '전체'; S.q = ''; } if (k === 'fits') { S.fday = +id.split('|')[0]; S.fwho = id.split('|')[1]; }
   const hl = () => { const e = k === 'plan' ? $(/^order/.test(id) ? `.dcol[data-day="${CSS.escape(id.slice(5))}"]` : `.pc[data-id="${CSS.escape(id)}"]`) : null; if (!e) return; e.scrollIntoView({ block: 'center', inline: 'center', behavior: reduced() ? 'auto' : 'smooth' }); e.classList.remove('hl'); void e.offsetWidth; e.classList.add('hl'); setTimeout(() => e.classList.remove('hl'), 3200); };
   if (S.tab !== tab) go(tab); else render(); setTimeout(hl, 450);
 }
@@ -2267,6 +2297,80 @@ function nearActs(t, b, id, k) {
     nearAdd: () => { const q = S.trips[NR.tid], x = NR.res && NR.res.find(y => y.gid === id); if (!q || q._ro || !x || nrSaved(q, x)) return; const p = { id: uid(), name: x.name, cat: x.cat, memo: '', addr: x.addr.replace(/^(대한민국|일본)\s*/, ''), lat: x.lat, lng: x.lng, gid: x.gid, fav: false, visited: false }; if (x.hours) p.hours = clone(x.hours); if (x.phone) p.phone = x.phone; if (x.web) p.web = x.web; if (x.rating) { p.rating = x.rating; p.nrat = x.nrat; } q.places.push(p); save(q); pendR = true; nearDraw(); toast(`‘${x.name}’을(를) 담았어요`); }
   };
 }
+
+/* ── 쇼핑리스트 (준비물 탭의 ‘살 것’) ── */
+const UNIT = { KRW: '원', JPY: '엔', VND: '동', USD: '달러', EUR: '유로', THB: '바트', TWD: '대만달러', CNY: '위안', HKD: '홍콩달러', GBP: '파운드', IDR: '루피아', PHP: '페소', MYR: '링깃' };
+const SH_ANY = '어디서든';
+const SH_ST = [['돈키호테', /^(돈키호테|돈키|메가돈키)$/], ['드럭스토어', /^(드럭스토어|드럭|약국|마츠키요|마쓰키요)$/], ['편의점', /^(편의점|세븐일레븐|세븐|로손|패밀리마트|훼미리마트|세이코마트)$/], ['공항', /^(공항|면세점)$/], ['마트', /^(마트|슈퍼)$/], ['백화점', /^백화점$/], ['다이소', /^다이소$/], ['유니클로', /^유니클로$/]];
+const SH_WHO = ['엄마', '아빠', '부모님', '어머니', '아버지', '할머니', '할아버지', '언니', '오빠', '누나', '형', '동생', '친구', '회사', '팀', '시댁', '처가', '조카'];
+const SH_NOTAX = ['편의점', '공항', SH_ANY];
+const shCur = t => t.budget.cur || guessCur(t), shY = (t, n) => (Number(n) || 0).toLocaleString('ko-KR') + (UNIT[shCur(t)] || ' ' + shCur(t));
+const shWon = (t, n) => { const c = shCur(t); if (c === 'KRW' || !n) return ''; const r = krwPer(c, t); return r ? '약 ' + won(Math.round(n * r)) : ''; };
+const shTax = (t, st) => shCur(t) === 'JPY' && (st in t.shopTx ? !!t.shopTx[st] : !SH_NOTAX.includes(st));
+const shStores = t => [...new Set([...SH_ST.map(x => x[0]), ...t.places.filter(p => p.cat === '쇼핑').map(p => p.name), ...t.shop.map(x => x.store)])].filter(x => x && x !== SH_ANY);
+const shPeople = t => [...new Set([...fitPeople(t), ...t.shop.map(x => x.who), ...SH_WHO])].filter(Boolean);
+const shMe = t => (C.user && t._c ? [tkWho(t, C.user.uid).n].find(n => t.people.includes(n)) : '') || fitPeople(t)[0];
+/* “생초콜릿 3개 엄마 부탁 공항 2600엔” → 이름·개수·누구·가게·가격 */
+function shParse(t, q) {
+  const o = { name: '', cnt: 1, price: 0, who: shMe(t), store: SH_ANY, ask: false }, u = [...new Set(['엔', UNIT[shCur(t)] || ''])].filter(Boolean).join('|'); let r = ' ' + String(q || '').replace(/\s+/g, ' ') + ' ', gotW = false;
+  r = r.replace(new RegExp(`\\s([\\d,]+(?:\\.\\d+)?)\\s?(만|천)?\\s?(?:${u})(?=\\s)`), (m, a, k) => { o.price = (parseFloat(a.replace(/,/g, '')) || 0) * (k === '만' ? 1e4 : k === '천' ? 1e3 : 1); return ' '; });
+  r = r.replace(/\s(\d{1,3})\s?(개|병|봉지|봉|팩|통|박스|상자|장|세트|켤레|벌)(?=\s)/, (m, a) => { o.cnt = Math.max(1, +a); return ' '; });
+  const st = shStores(t).sort((a, b) => b.length - a.length); for (const s of st) { const k = r.indexOf(' ' + s + ' '); if (k >= 0) { o.store = s; r = r.slice(0, k) + ' ' + r.slice(k + s.length + 2); break; } }
+  const ws = r.trim().split(' ').filter(Boolean), keep = [], ppl = shPeople(t);
+  ws.forEach((w, i) => {
+    if (/^@./.test(w)) { o.store = w.slice(1); return; }
+    if (o.store === SH_ANY) { const b = w.replace(/에서$/, ''), f = SH_ST.find(x => x[1].test(b)); if (f && ws.length > 1) { o.store = f[0]; return; } }
+    if (/^부탁(한거|한|받은|받은거)?$/.test(w)) { o.ask = true; return; }
+    if (!gotW && ws.length > 1) { const b = ppl.includes(w) ? w : w.replace(/(꺼|거|것|네|한테|가)$/, ''); if (ppl.includes(b)) { o.who = b; gotW = true; return; } }
+    if (/^(거|것|꺼)$/.test(w) && gotW) return; keep.push(w);
+  });
+  o.name = keep.join(' ').slice(0, 60); return o;
+}
+const shopSeg = t => t._ro ? '' : `<div class="shseg" role="group" aria-label="준비물 종류"><button data-a="packm" data-k="pack" aria-pressed="${S.packm !== 'shop'}">챙길 것 <small>${t.pack.filter(x => x.done).length}/${t.pack.length}</small></button><button data-a="packm" data-k="shop" aria-pressed="${S.packm === 'shop'}">살 것 <small>${t.shop.filter(x => x.done).length}/${t.shop.length}</small></button></div>`;
+const shSum = l => l.reduce((a, x) => a + (+x.price || 0), 0);
+function shChips(t) { const el = $('#shC'); if (!el) return; const q = S.shopq || ''; if (!q.trim()) { el.innerHTML = ''; return; } const o = shParse(t, q); el.innerHTML = `<span class="muted">이렇게 담겨요</span>${[['n', o.name || '이름을 적어주세요'], ['', o.cnt + '개'], ['w', o.who + (o.ask ? ' 부탁' : '')], ['s', o.store], o.price && ['', shY(t, o.price)]].filter(Boolean).map(([c, x]) => `<span class="${c}">${h(x)}</span>`).join('')}`; }
+/* 면세: 한 가게에서 하루에 세금 빼고 5,000엔 (10%로 어림) */
+function shTaxHTML(t, st, l) {
+  if (shCur(t) !== 'JPY') return ''; const btn = (x, on) => `<button class="tx" data-a="shTax" data-st="${h(st)}" data-k="${on}">${x}</button>`; if (!shTax(t, st)) return SH_NOTAX.includes(st) ? '' : `<div class="shtax">${btn('면세 계산 켜기', 1)}</div>`;
+  const by = {}; l.filter(x => x.done).forEach(x => { by[x.at || ''] = (by[x.at || ''] || 0) + (+x.price || 0) / 1.1; }); const td = iso(today()), a = by[td] || 0, left = l.filter(x => !x.done), b = a + shSum(left) / 1.1, no = left.filter(x => !+x.price).length, over = Object.keys(by).filter(d => by[d] >= 5000).sort().pop(), need = v => shY(t, Math.ceil((5000 - v) * 1.1 / 10) * 10), pc = v => Math.min(100, v / 50).toFixed(1) + '%';
+  const [t1, t2] = a >= 5000 ? ['면세 기준을 넘었어요.', '여권을 보여주고 면세로 계산하고, 나갈 때 공항에서 돌려받아요.'] : over ? [`${over.slice(5).replace('-', '.')}에 산 것은 면세 기준을 넘었어요.`, '나갈 때 공항에서 돌려받아요.'] : !b && !a ? ['가격을 적으면 면세까지 얼마 남았는지 보여줘요.', ''] : b >= 5000 ? ['목록대로 사면 면세예요.', '모두 같은 날 이 가게에서 사야 해요.'] : [`면세까지 약 ${need(a)}`, left.length ? `목록대로 다 사도 약 ${need(b)} 모자라요.` : ''];
+  return `<div class="shtax"><div class="shbar"><i style="width:${pc(b)}"></i><i class="on" style="width:${pc(a)}"></i></div><span><b>${t1}</b> ${t2}${no && a < 5000 && b ? ` 가격 모르는 ${no}개는 빼고 셌어요.` : ''} ${btn('면세 안 되는 가게예요', 0)}</span></div>`;
+}
+function tShop(t) {
+  if (shCur(t) !== 'KRW' && S.fx === undefined) { S.fx = null; fxRates().then(fx => { S.fx = fx || false; const a = document.activeElement; if (S.view === 'trip' && S.tab === 'pack' && S.packm === 'shop' && T() && !(a && a.closest && a.closest('#shopForm'))) tShop(T()); }); }
+  const byS = S.shopv !== 'who', all = t.shop, on = all.filter(x => x.done), keys = [...new Set(all.map(x => byS ? x.store || SH_ANY : x.who || ''))], ord = byS ? [...shStores(t), SH_ANY] : shPeople(t); keys.sort((a, b) => ord.indexOf(a) - ord.indexOf(b));
+  const row = x => `<div class="shr${x.done ? ' done' : ''}"><button class="shk" data-a="shTap" data-id="${h(x.id)}" aria-pressed="${!!x.done}" aria-label="${h(x.name)} ${x.done ? '안 산 걸로 바꾸기' : '샀어요'}">${x.done ? ic('ok') : ''}</button><button class="shn" data-a="shEdit" data-id="${h(x.id)}"><span><b>${h(x.name)}${x.cnt > 1 ? ` ${x.cnt}개` : ''}</b><small>${h((byS ? x.who : x.store) + (x.ask ? (byS ? ' 부탁' : ' · 부탁') : ''))}</small></span><span class="shp">${+x.price ? `<b>${shY(t, x.price)}</b><small>${shWon(t, x.price)}</small>` : '<small>가격 미정</small>'}</span></button></div>`;
+  const rest = shSum(all), cur = shCur(t);
+  $('#tbody').innerHTML = shopSeg(t) + `<div class="shw"><div class="shm"><form id="shopForm"><input id="shQ" value="${h(S.shopq || '')}" maxlength="120" autocomplete="off" placeholder="예: 생초콜릿 3개 엄마 공항 2600${h(UNIT[cur] || '')}" aria-label="살 것 적기"><button class="btn pri" type="submit">담기</button></form><div id="shC" class="shc" aria-live="polite"></div>
+  ${all.length ? `<div class="shv"><div>${[['store', '가게별'], ['who', '누구 것별']].map(([k, l]) => `<button class="chip" data-a="shView" data-k="${k}" aria-pressed="${byS === (k === 'store')}">${l}</button>`).join('')}</div><span class="muted">산 것 ${shY(t, shSum(on))}</span></div><div class="shg">${keys.map(k => { const l = all.filter(x => (byS ? x.store || SH_ANY : x.who || '') === k).sort((a, b) => !!a.done - !!b.done), n = l.filter(x => !x.done).length; return `<section class="shs"><header><span class="shi${byS ? '' : ' p'}">${h(k === SH_ANY ? '기타' : k.replace(/\s/g, '').slice(0, 2))}</span><div><h3>${h(k)}</h3><small class="muted">${n ? `남은 것 ${n}개` : '다 샀어요'}</small></div></header>${byS ? shTaxHTML(t, k, l) : ''}${l.map(row).join('')}</section>`; }).join('')}</div>` : `<div class="empty">아직 살 것이 없어요.<p class="muted" style="margin:0">이름, 개수, 누구 것, 가게, 가격을 한 줄에 쓰면 알아서 나눠 담아요. 이름만 써도 돼요.</p></div>`}</div>
+  ${all.length ? `<aside class="sha"><div><small>지금까지 산 금액</small><strong>${shY(t, shSum(on))}</strong><span class="muted">${shWon(t, shSum(on))}</span></div><div><small>남은 것까지 다 사면</small><b>${shY(t, rest)}</b><span class="muted">${shWon(t, rest)}</span></div>${cur === 'JPY' ? '<p class="hint">면세는 면세점으로 등록된 매장에서, 하루에 세금 빼고 5,000엔을 넘겨야 해요. 세금 10%로 어림한 값이라 식품은 조금 달라요.</p>' : ''}</aside>` : ''}</div>`;
+  shChips(t);
+}
+function shopAdd(t) {
+  const o = shParse(t, S.shopq || $('#shQ').value); if (!o.name) { toast('살 물건 이름을 적어주세요'); $('#shQ').focus(); return; }
+  const x = { id: uid(), name: o.name, cnt: o.cnt, who: o.who, store: o.store }; if (o.price) x.price = o.price; if (o.ask) x.ask = true; t.shop.push(x); S.shopq = ''; save(t); tShop(t); $('#shQ').focus();
+}
+function shMark(t, id, price) { const x = t.shop.find(y => y.id === id); if (!x) return; x.done = true; x.at = iso(today()); if (price) x.price = price; save(t); tShop(t); $(`[data-a=shTap][data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); }
+const shNum = v => { const n = parseFloat(String(v).replace(/[^\d.]/g, '')); return n > 0 ? n : 0; };
+function shPrice(t, x) {
+  modal(`<h2>${h(x.name)}${x.cnt > 1 ? ` ${x.cnt}개` : ''}<button type="button" class="ib" data-a="mclose" aria-label="닫기">${ic('x')}</button></h2><form id="shPf"><label>모두 얼마였어요? (세금 포함)<span class="shin"><input id="shPv" inputmode="decimal" autocomplete="off" autofocus><span>${h(UNIT[shCur(t)] || shCur(t))}</span></span><span class="hint" id="shPw">${shCur(t) === 'JPY' ? '면세 계산과 산 금액에 쓰여요' : '산 금액에 쓰여요'}</span></label><div class="foot2"><button type="button" class="btn ghost" id="shPn">가격 없이 체크만</button><button class="btn pri" type="submit">샀어요</button></div></form>`);
+  const v = $('#shPv'), id = x.id, go = n => { close(); shMark(T(), id, n); }; v.oninput = () => { const w = shWon(t, shNum(v.value)); if (w) $('#shPw').textContent = w; }; $('#shPn').onclick = () => go(0); $('#shPf').onsubmit = e => { e.preventDefault(); go(shNum(v.value)); };
+}
+function shForm(t, x) {
+  const dl = (id, l) => `<datalist id="${id}">${l.map(y => `<option value="${h(y)}">`).join('')}</datalist>`;
+  modal(`<h2>살 것 고치기<button type="button" class="ib" data-a="mclose" aria-label="닫기">${ic('x')}</button></h2><form id="shF"><label>이름<input id="shN" value="${h(x.name)}" required maxlength="60"></label><div class="g2"><label>개수<input id="shCn" type="number" min="1" max="999" value="${x.cnt || 1}"></label><label>모두 합친 가격 (세금 포함)<span class="shin"><input id="shPv" inputmode="decimal" autocomplete="off" value="${+x.price || ''}"><span>${h(UNIT[shCur(t)] || shCur(t))}</span></span></label><label>가게<input id="shS" list="shSl" value="${h(x.store === SH_ANY ? '' : x.store)}" placeholder="${SH_ANY}" maxlength="30">${dl('shSl', shStores(t))}</label><label>누구 것<input id="shW" list="shWl" value="${h(x.who)}" maxlength="20">${dl('shWl', shPeople(t))}</label></div><label class="chk"><input type="checkbox" id="shA" ${x.ask ? 'checked' : ''}>부탁받은 거예요</label><div class="foot2"><button type="button" class="btn ghost del" data-a="shDel" data-id="${h(x.id)}">지우기</button><button type="button" class="btn ghost" data-a="mclose">취소</button><button class="btn pri" type="submit">저장</button></div></form>`);
+  const id = x.id; $('#shF').onsubmit = e => { e.preventDefault(); const q = T(), y = q.shop.find(z => z.id === id); if (!y) { close(); return; } y.name = $('#shN').value.trim() || y.name; y.cnt = Math.max(1, Math.round(+$('#shCn').value) || 1); const p = shNum($('#shPv').value); if (p) y.price = p; else delete y.price; y.store = $('#shS').value.trim() || SH_ANY; y.who = $('#shW').value.trim() || shMe(q); if ($('#shA').checked) y.ask = true; else delete y.ask; save(q); close(); tShop(q); };
+}
+function shopActs(t, b, id, k) {
+  const x = () => t.shop.find(y => y.id === id);
+  return {
+    packm: () => { S.packm = k; tPack(t); motion.after(); $(`.shseg [data-k=${k}]`)?.focus({ preventScroll: true }); }, shView: () => { S.shopv = k; tShop(t); },
+    shTap: () => { const y = x(); if (!y) return; if (y.done) { delete y.done; delete y.at; save(t); tShop(t); } else if (!+y.price) shPrice(t, y); else shMark(t, id); },
+    shEdit: () => { const y = x(); y && shForm(t, y); }, shDel: () => { t.shop = t.shop.filter(y => y.id !== id); save(t); close(); tShop(t); toast('살 것에서 지웠어요'); },
+    shTax: () => { t.shopTx[b.dataset.st] = k === '1'; save(t); tShop(t); }
+  };
+}
+document.addEventListener('input', e => { if (e.target.id === 'shQ') { S.shopq = e.target.value; shChips(T()); } });
 
 /* ── boot ── */
 load(); loadBase(); route(); cloudBoot(); syncUI(); takeShared();
