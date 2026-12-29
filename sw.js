@@ -1,7 +1,7 @@
 /* 여행서랍 서비스 워커: 늘 최신 파일을 먼저 받고, 인터넷이 없으면 저장해 둔 걸 보여줘요 */
-const V = 'td-app-41';
+const V = 'td-app-42';
 const KEEP = [V, 'td-lib', 'td-tiles', 'td-data'];
-const SHELL = ['./', './index.html', './css/style.css', './js/app.js', './js/pixel.js', './js/config.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
+const SHELL = ['./', './index.html', './css/style.css', './js/app.js', './js/pixel.js', './js/goods.js', './js/config.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 const LIB = /^https:\/\/(cdn\.jsdelivr\.net\/npm\/(leaflet|sortablejs|pretendard)|fonts\.googleapis\.com|fonts\.gstatic\.com|www\.gstatic\.com\/firebasejs\/)/;
 const TILES = /^https:\/\/tile\.openstreetmap\.org\//;
 const DATA = /^https:\/\/(api\.open-meteo\.com|archive-api\.open-meteo\.com|open\.er-api\.com|latest\.currency-api\.pages\.dev|cdn\.jsdelivr\.net\/npm\/@fawazahmed0)/;
