@@ -911,3 +911,4 @@ a.kv:hover{border-color:var(--ink)}
 .nr small.ok{color:light-dark(#2f7a4c,#8fd0a8)}.nr .soon{color:var(--warn)}.nr.off b{color:var(--mute)}
 .nra{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.nrd{font-size:13px;background:var(--lime);padding:4px 8px;border-radius:3px}
 .nrs .hint{margin:0}
+.tlk-w{align-items:center}.tlk-w .tx{margin-left:auto;flex:none}

@@ -2087,7 +2087,7 @@ function tkShell(t) {
   <div class="tlk-t" role="tablist"><button role="tab" data-a="tkTab" data-k="chat" aria-selected="${TK.tab === 'chat'}">채팅</button><button role="tab" data-a="tkTab" data-k="log" aria-selected="${TK.tab === 'log'}">수정 기록</button></div>
   ${TK.old ? `<div class="tlk-l"><div class="locbox rulebox" style="gap:10px;font-size:14px">${t._c.owner === me ? `<b>처음 한 번만: 보안 규칙 바꾸기</b><span>채팅과 수정 기록을 쓰려면 Firebase 규칙을 새 걸로 바꿔야 해요.</span><ol class="steps"><li><button type="button" class="btn sm" data-a="copyRules">${ic('copy')}새 규칙 복사</button></li><li><a href="https://console.firebase.google.com/project/${h(encodeURIComponent(fbConfig().projectId))}/firestore/databases/-default-/security/rules" target="_blank" rel="noopener">Firebase 규칙 화면 열기</a></li><li>원래 내용을 지우고 붙여넣은 뒤 <b>게시</b></li></ol>` : '<span>아직 준비 중이에요. 여행을 만든 사람이 보안 규칙을 바꾸면 자동으로 열려요.</span>'}</div></div>`
     : TK.tab === 'chat' ? `<div class="tlk-l" id="tkList" role="log" aria-live="polite"></div><div class="tlk-c"><div id="tkRef"></div><form id="tkForm"><button type="button" class="ib" data-a="tkPick" aria-label="일정 붙이기" title="일정 붙이기">${ic('pin')}</button><textarea id="tkIn" rows="1" maxlength="2000" placeholder="${h(others.length === 1 ? others[0] + '님에게 메시지 보내기' : others.length ? '메시지 보내기' : '메모처럼 남겨두기')}" aria-label="메시지"></textarea><button class="btn pri" type="submit">보내기</button></form></div>`
-      : `<div class="tlk-w">${[['all', '모두'], ...ms.map(u => [u, tkWho(t, u).n])].map(([k, n]) => `<button class="chip" data-a="tkWho" data-k="${h(k)}" aria-pressed="${TK.who === k}">${h(n)}</button>`).join('')}</div><div class="tlk-l log" id="tkList"></div>`}`;
+      : `<div class="tlk-w">${[['all', '모두'], ...ms.map(u => [u, tkWho(t, u).n])].map(([k, n]) => `<button class="chip" data-a="tkWho" data-k="${h(k)}" aria-pressed="${TK.who === k}">${h(n)}</button>`).join('')}<button class="tx" id="tkClr" data-a="tkClear" hidden></button></div><div class="tlk-l log" id="tkList"></div>`}`;
   TK.bottom = true; const i = $('#tkIn'); if (i) { i.value = TK.drafts[TK.id] || ''; tkGrow(i); }
   tkRefDraw();
 }
@@ -2117,8 +2117,9 @@ function tkBody() {
     const un = new Set(TK.log.map(e => e.rv).filter(Boolean)), l = TK.log.filter(e => TK.who === 'all' || e.by === TK.who).reverse();
     l.forEach(e => {
       const u = tkWho(t, e.by, e.n), on = TK.exp === e.id, cs = on ? lgParse(e) : []; html += dv(e.at, true);
-      html += `<div class="tlk-x${on ? ' on' : ''}" data-id="${h(e.id)}"><button class="hd" data-a="tkExp" data-id="${h(e.id)}" aria-expanded="${on}">${u.a}<span><span><b>${h(u.n)}</b> ${h(e.t)}</span><small>${tkT(e.at)} · ${h(e.w)}</small></span>${ic('chev')}</button>${on ? `<div class="bd">${cs.length ? `<dl><dt>전</dt><dd class="b">${h(lgSide(t, cs, 'b'))}</dd><dt>후</dt><dd class="a">${h(lgSide(t, cs, 'a'))}</dd></dl>` : '<p class="hint">자세한 내용이 너무 커서 저장하지 않았어요.</p>'}<div class="row">${un.has(e.id) ? '<span class="muted">되돌렸어요</span>' : cs.length ? `<button class="btn sm" data-a="tkUndo" data-id="${h(e.id)}">이 수정만 되돌리기</button>` : ''}<button class="tx" data-a="tkAsk" data-id="${h(e.id)}">채팅에서 물어보기</button>${cs.length ? `<button class="tx" data-a="tkGoLog" data-id="${h(e.id)}">화면에서 보기</button>` : ''}</div></div>` : ''}</div>`;
+      html += `<div class="tlk-x${on ? ' on' : ''}" data-id="${h(e.id)}"><button class="hd" data-a="tkExp" data-id="${h(e.id)}" aria-expanded="${on}">${u.a}<span><span><b>${h(u.n)}</b> ${h(e.t)}</span><small>${tkT(e.at)} · ${h(e.w)}</small></span>${ic('chev')}</button>${on ? `<div class="bd">${cs.length ? `<dl><dt>전</dt><dd class="b">${h(lgSide(t, cs, 'b'))}</dd><dt>후</dt><dd class="a">${h(lgSide(t, cs, 'a'))}</dd></dl>` : '<p class="hint">자세한 내용이 너무 커서 저장하지 않았어요.</p>'}<div class="row">${un.has(e.id) ? '<span class="muted">되돌렸어요</span>' : cs.length ? `<button class="btn sm" data-a="tkUndo" data-id="${h(e.id)}">이 수정만 되돌리기</button>` : ''}<button class="tx" data-a="tkAsk" data-id="${h(e.id)}">채팅에서 물어보기</button>${cs.length ? `<button class="tx" data-a="tkGoLog" data-id="${h(e.id)}">화면에서 보기</button>` : ''}${lgMine(t, e.by) ? `<button class="tx" data-a="tkDelLog" data-id="${h(e.id)}">기록 지우기</button>` : ''}</div></div>` : ''}</div>`;
     });
+    const cb = $('#tkClr'), cw = lgClearWho(t); if (cb) { cb.hidden = !cw || !TK.log.some(e => cw === 'all' || e.by === cw); cb.textContent = cw === 'all' ? '모두 지우기' : cw === C.user.uid ? '내 기록 지우기' : `${tkWho(t, cw).n} 기록 지우기`; }
     if (TK.moreL) html += `<button class="btn sm ghost tlk-more" data-a="tkMore" data-k="nl">이전 기록 더 보기</button>`;
     if (!l.length) html = `<p class="tlk-empty">${TK.ready ? (TK.log.length ? '이 사람이 고친 기록이 없어요.' : '아직 기록이 없어요. 지금부터 고치는 내용이 여기에 쌓여요.') : '불러오는 중이에요…'}</p>`;
   }
@@ -2143,6 +2144,14 @@ function tkSend() {
   i.value = ''; TK.drafts[id] = ''; TK.ref = null; TK.pick = false; TK.bottom = true; tkGrow(i); tkRefDraw(); i.focus();
   fs.setDoc(fs.doc(C.db, 'trips', id, 'chat', 'm' + rand(15)), m).catch(e => { console.warn('chat', e); toast('메시지를 보내지 못했어요 · 다시 눌러주세요'); const j = $('#tkIn'); if (j && !j.value && TK.id === id) { j.value = text; TK.ref = ref || null; tkGrow(j); tkRefDraw(); } });
 }
+/* 기록 지우기: 만든 사람은 모두, 동행자는 자기 기록만 (보안 규칙과 같게) */
+const lgMine = (t, by) => !!(t._c && C.user && (by === C.user.uid || t._c.owner === C.user.uid));
+const lgClearWho = t => !t._c || !C.user ? '' : t._c.owner === C.user.uid ? TK.who : TK.who === 'all' || TK.who === C.user.uid ? C.user.uid : '';
+async function lgClear(id, who) {
+  if (!navigator.onLine) { toast('인터넷이 있어야 한꺼번에 지울 수 있어요'); return; } const { fs } = C; TK.last[id] = {}; let n = 0, bad = 0;
+  try { const q = await fs.getDocs(fs.collection(C.db, 'trips', id, 'log')), l = []; q.forEach(d => { if (who === 'all' || d.data().by === who) l.push(d.ref); }); for (let i = 0; i < l.length; i += 20) await Promise.all(l.slice(i, i + 20).map(x => fs.deleteDoc(x).then(() => { n++; }, () => { bad++; }))); } catch (e) { console.warn('clear', e.code || e); bad++; }
+  toast(bad ? (n ? `기록 ${n}개를 지웠고, 일부는 지우지 못했어요` : '기록을 지우지 못했어요 · 잠시 뒤 다시 해주세요') : `기록 ${n}개를 지웠어요`);
+}
 async function tkPurge(id) { const { fs } = C; for (const k of ['chat', 'log']) try { const s = await fs.getDocs(fs.collection(C.db, 'trips', id, k)), l = []; s.forEach(d => l.push(fs.deleteDoc(d.ref))); await Promise.all(l); } catch (e) { console.warn('purge', e.code || e); } }
 const tkSetTab = k => { TK.tab = k; tkShell(S.trips[TK.id]); tkBody(); tkBadge(); };
 function talkActs(t, b, id, k) {
@@ -2153,6 +2162,8 @@ function talkActs(t, b, id, k) {
     tkExp: () => { TK.exp = TK.exp === id ? null : id; tkBody(); $(`.tlk-x[data-id="${CSS.escape(id)}"] .hd`)?.focus({ preventScroll: true }); },
     tkSee: () => { TK.who = 'all'; TK.exp = id; tkSetTab('log'); $(`.tlk-x[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center' }); },
     tkUndo: () => e && lgRevert(e), tkMore: () => { TK[k] += 150; TK.grow = k === 'nc'; tkListen(); },
+    tkDelLog: () => { const tid = TK.id; if (e) ask('이 기록을 지울까요? 기록만 사라지고 고친 내용은 그대로예요. 지운 뒤에는 이 수정을 되돌릴 수 없고, 함께하는 사람 화면에서도 사라져요.', () => { TK.last[tid] = {}; TK.exp = null; C.fs.deleteDoc(C.fs.doc(C.db, 'trips', tid, 'log', id)).then(() => toast('기록을 지웠어요'), () => toast('지우지 못했어요 · 연결을 확인해주세요')); }, '지우기'); },
+    tkClear: () => { const tid = TK.id, q = S.trips[tid], who = q && lgClearWho(q); if (who) ask(`‘${q.name}’ 여행의 ${who === 'all' ? '수정 기록을 모두' : who === C.user.uid ? '내 수정 기록을 모두' : `${tkWho(q, who).n}님의 수정 기록을 모두`} 지울까요? 여행 내용과 채팅은 그대로예요. 지운 기록은 되살릴 수 없고, 그 수정들을 되돌릴 수도 없어요.`, () => lgClear(tid, who), '모두 지우기'); },
     tkAsk: () => { const c = e && lgParse(e)[0]; if (e) { TK.ref = { k: c ? c.k : 'info', id: c ? String(c.id) : '', l: `${e.w} · ${e.t}`.slice(0, 120) }; tkSetTab('chat'); $('#tkIn').focus(); } },
     tkGoLog: () => { const c = e && lgParse(e)[0]; c && tkGoTo(c.k, String(c.id)); }, tkGo: () => tkGoTo(k, id),
     tkPick: () => { TK.pick = !TK.pick; tkRefDraw(); }, tkNoRef: () => { TK.ref = null; tkRefDraw(); $('#tkIn').focus(); },
