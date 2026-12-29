@@ -363,7 +363,7 @@ function det(t) {
 function tPlan(t) {
   const nd = nDays(t), q = S.sq.trim().toLowerCase(); const sps = t.places.filter(p => !q || [p.name, p.addr, p.cat].join(' ').toLowerCase().includes(q));
   if (S.addDay > nd) S.addDay = 1; if (S.rday > nd) S.rday = 1;
-  $('#tbody').innerHTML = dayChips(t, false) + `<div class="plan-top"><span>${coarse ? '카드 왼쪽 손잡이를 꾹 눌러 끌면 순서와 날짜가 바뀌어요.' : '장소를 DAY로 끌어놓고, 카드 손잡이로 순서를 바꿔보세요. 시간과 제목은 바로 고쳐 쓸 수 있어요.'}</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" data-a="addDayCol">${ic('plus')}하루 늘리기</button><button class="btn" data-a="addMemo">${ic('plus')}메모 일정 추가</button></div></div><div class="board"><aside class="saved" aria-label="저장한 장소"><h3>저장한 장소 <small>${t.places.length}</small><button class="ib" data-a="addPlace" aria-label="새 장소 담기">${ic('plus')}</button></h3><div class="srch">${ic('search')}<input id="sq" placeholder="장소 검색" value="${h(S.sq)}" aria-label="일정에 담을 장소 검색"></div><label class="row" style="font-size:13px">+ 버튼으로 담을 날짜<select id="addDay" style="width:auto">${Array.from({ length: nd }, (_, i) => `<option value="${i + 1}" ${S.addDay == i + 1 ? 'selected' : ''}>DAY ${i + 1}</option>`).join('')}</select></label><div class="sl" id="savedList">${sps.map(p => `<div class="sp" data-place="${h(p.id)}"><div><span class="c">${h(p.cat)}</span><b>${h(p.name)}</b><small>${has(p) ? h(p.addr || (p.approx ? '대략 위치' : '위치 있음')) : '위치 미지정'}</small></div><button class="ib" data-a="addToDay" data-id="${h(p.id)}" aria-label="${h(p.name)} DAY ${S.addDay}에 담기">${ic('plus')}</button></div>`).join('') || '<p class="hint">장소 지도 탭에서 장소를 먼저 담아주세요.</p>'}</div></aside><div class="cols" id="cols">${Array.from({ length: nd }, (_, i) => col(t, i + 1)).join('')}</div></div>` + routeBox(t);
+  $('#tbody').innerHTML = dayChips(t, false) + `<div class="plan-top"><span>${coarse ? '카드 왼쪽 손잡이를 꾹 눌러 끌면 순서와 날짜가 바뀌고, 화면 아래에 놓으면 일정에서 빠져요.' : '장소를 DAY로 끌어놓으면 담기고, 일정 카드를 ‘저장한 장소’로 끌어놓으면 빠져요. 시간과 제목은 바로 고쳐 쓸 수 있어요.'}</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" data-a="addDayCol">${ic('plus')}하루 늘리기</button><button class="btn" data-a="addMemo">${ic('plus')}메모 일정 추가</button></div></div><div class="board"><aside class="saved" aria-label="저장한 장소"><h3>저장한 장소 <small>${t.places.length}</small><button class="ib" data-a="addPlace" aria-label="새 장소 담기">${ic('plus')}</button></h3><div class="srch">${ic('search')}<input id="sq" placeholder="장소 검색" value="${h(S.sq)}" aria-label="일정에 담을 장소 검색"></div><label class="row" style="font-size:13px">+ 버튼으로 담을 날짜<select id="addDay" style="width:auto">${Array.from({ length: nd }, (_, i) => `<option value="${i + 1}" ${S.addDay == i + 1 ? 'selected' : ''}>DAY ${i + 1}</option>`).join('')}</select></label><div class="sl" id="savedList">${sps.map(p => `<div class="sp" data-place="${h(p.id)}"><div><span class="c">${h(p.cat)}</span><b>${h(p.name)}</b><small>${has(p) ? h(p.addr || (p.approx ? '대략 위치' : '위치 있음')) : '위치 미지정'}</small></div><button class="ib" data-a="addToDay" data-id="${h(p.id)}" aria-label="${h(p.name)} DAY ${S.addDay}에 담기">${ic('plus')}</button></div>`).join('') || '<p class="hint">장소 지도 탭에서 장소를 먼저 담아주세요.</p>'}</div>${t._ro ? '' : `<div class="plout" id="plOut" aria-hidden="true"><span>${ic('x')}<b>여기에 놓으면 일정에서 빠져요</b><small>저장한 장소와 예약은 그대로 남아요</small></span></div>`}</aside><div class="cols" id="cols">${Array.from({ length: nd }, (_, i) => col(t, i + 1)).join('')}</div></div>` + routeBox(t);
   if (typeof S.day === 'number') { const c = $(`.dcol[data-day="${S.day}"]`); c && c.scrollIntoView({ block: 'nearest', inline: 'start', behavior: reduced() ? 'auto' : 'smooth' }); }
   sortables(t); rmap(t); tkStamp();
 }
@@ -373,15 +373,25 @@ function col(t, d) {
 }
 function sortables(t) {
   if (!window.Sortable || t._ro) return;
-  const common = { animation: reduced() ? 0 : 260, easing: 'cubic-bezier(.34,1.56,.64,1)', ghostClass: 'ghost-card', chosenClass: 'chosen-card', delayOnTouchOnly: true, delay: 140, scrollSensitivity: 80, bubbleScroll: true };
-  $$('.dlist').forEach(el => Sortable.create(el, { ...common, group: { name: 'plan', pull: true, put: true }, handle: '.grip', onEnd: () => syncDOM(t), onAdd: () => syncDOM(t) }));
+  const common = { animation: reduced() ? 0 : 260, easing: 'cubic-bezier(.34,1.56,.64,1)', ghostClass: 'ghost-card', chosenClass: 'chosen-card', delayOnTouchOnly: true, delay: 140, scrollSensitivity: 80, bubbleScroll: true, ...(coarse ? { forceFallback: true, fallbackOnBody: true, fallbackClass: 'drag-ghost' } : {}) };
+  $$('body>.plout').forEach(x => x.remove()); const out = $('#plOut'); if (out && matchMedia('(max-width:900px)').matches) document.body.append(out); /* 좁은 화면은 화면 아래에 고정 */
+  $$('.dlist').forEach(el => Sortable.create(el, { ...common, group: { name: 'plan', pull: true, put: true }, ...(coarse ? { handle: '.grip' } : { filter: 'input,select,button,a', preventOnFilter: false }), onStart: () => document.body.classList.add('plmove'), onEnd: e => { document.body.classList.remove('plmove'); e.to === out ? planOut(t, e.item.dataset.id) : syncDOM(t); }, onAdd: () => syncDOM(t) }));
+  if (out) Sortable.create(out, { ...common, animation: 0, sort: false, draggable: '.pc', group: { name: 'plan', pull: true, put: (to, from) => from.el.classList.contains('dlist') } });
   const sl = $('#savedList'); if (sl) Sortable.create(sl, { ...common, group: { name: 'plan', pull: 'clone', put: false }, sort: false, filter: '.ib', preventOnFilter: false });
 }
 function syncDOM(t) {
   const next = [];
-  $$('.dlist').forEach(l => { const d = +l.dataset.day; [...l.children].forEach(c => { if (c.dataset.id) { const x = t.plan.find(y => y.id === c.dataset.id); if (x) { x.day = d; next.push(x); } } else if (c.dataset.place) { const p = pById(t, c.dataset.place); if (p) { next.push({ id: uid(), day: d, time: '', title: p.name, place: p.id, memo: '' }); toast(`DAY ${d}에 ‘${p.name}’을(를) 담았어요`); } } }); });
+  $$('.dlist').forEach(l => { const d = +l.dataset.day; [...l.children].forEach(c => { if (c.dataset.id) { const x = t.plan.find(y => y.id === c.dataset.id); if (x) { x.day = d; next.push(x); } } else if (c.dataset.place) { const p = pById(t, c.dataset.place); if (p) { next.push({ id: uid(), day: d, time: '', title: p.name, place: p.id, memo: '' }); toast(`DAY ${d}에 ${eul(p.name)} 담았어요`); } } }); });
   t.plan.forEach(x => { if (!next.includes(x)) next.push(x); });
-  t.plan = next; save(t); setTimeout(() => tPlan(t), 60);
+  t.plan = next; save(t); setTimeout(() => rePlan(t), 60);
+}
+/* 다시 그려도 보던 날짜와 목록 위치는 그대로 */
+function rePlan(t) { if (S.tab !== 'plan' || T() !== t) return; const a = $('#cols')?.scrollLeft, b = $('#savedList')?.scrollTop; tPlan(t); if ($('#cols')) $('#cols').scrollLeft = a || 0; if ($('#savedList')) $('#savedList').scrollTop = b || 0; }
+/* 일정에서 빼기 (장소와 예약은 그대로) */
+function planOut(t, id) {
+  const i = t.plan.findIndex(x => x.id === id), x = t.plan[i]; if (!x) { rePlan(t); return; }
+  const next = t.plan[i + 1]?.id; t.plan = t.plan.filter(y => y.id !== id); save(t); rePlan(t);
+  toast(`DAY ${x.day}에서 ${eul(x.title || '일정')} 뺐어요`, () => { const c = S.trips[t.id]; if (!c || c.plan.some(y => y.id === id)) return; const k = c.plan.findIndex(y => y.id === next); c.plan.splice(k < 0 ? c.plan.length : k, 0, x); save(c); rePlan(c); toast('다시 넣었어요'); });
 }
 function routeBox(t) {
   const d = S.rday, line = dayLine(t, d), rk = t.id + '|' + d + '|' + S.mode + '|' + line.map(x => x.p.id).join(','), road = S.road[rk];
@@ -475,7 +485,7 @@ function packForm2(t, x) {
 function modal(html) { $('#modal').innerHTML = `<div class="modal" data-a="mclose"><div class="mbox" role="dialog" aria-modal="true">${html}</div></div>`; setTimeout(() => { const f = $('#modal [autofocus]') || $('#modal input,#modal select,#modal textarea'); f && !coarse && f.focus(); }, 60); }
 function close() { const m = $('#modal .modal'); if (!m) return; setTimeout(() => { if (pendR && !$('#modal').innerHTML) softRender(); }, 260); if (reduced()) { $('#modal').innerHTML = ''; return; } m.classList.add('out'); setTimeout(() => { if (m.isConnected) $('#modal').innerHTML = ''; }, 190); }
 function ask(msg, ok, label) { modal(`<h2>${h(msg)}</h2><div class="foot2"><button class="btn ghost" data-a="mclose">취소</button><button class="btn pri" id="okBtn">${h(label || '확인')}</button></div>`); $('#okBtn').onclick = () => { close(); ok(); }; }
-let tt; function toast(m) { const el = $('#toast'); el.textContent = m; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 2600); }
+let tt; function toast(m, undo) { const el = $('#toast'); el.textContent = m; el.classList.toggle('act', !!undo); if (undo) { const b = document.createElement('button'); b.type = 'button'; b.textContent = '되돌리기'; b.onclick = () => { el.classList.remove('show'); undo(); }; el.append(b); } el.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), undo ? 7000 : 2600); }
 
 function tripForm(t) {
   const isNew = !t; t = t || norm({ emoji: '✈️' });

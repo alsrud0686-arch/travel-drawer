@@ -972,3 +972,13 @@ body.ro [data-a=editPack]{display:none}
 .shbig{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:6px 0 10px}.shbig .ib{align-self:flex-end}.shbig p{margin:0;font-size:20px}.shbig strong{font-size:clamp(28px,8vw,44px);line-height:1.3;overflow-wrap:anywhere}.shbig .shpic,.shbig .shpic>*{width:160px;height:160px}
 @media(max-width:640px){.shr{gap:10px}.shs .shpic,.shs .shpic>*{width:38px;height:38px}}
 #shIp{flex:none;width:88px;height:88px}.shbh+.shbl~.btn{margin-top:10px}
+
+/* 일정 빼기 자리 */
+.plout{position:absolute;inset:0;z-index:5;display:none;place-items:center;padding:16px;text-align:center;border:2px dashed var(--ink);border-radius:6px;background:color-mix(in srgb,var(--card) 94%,transparent);overflow:hidden}
+.plout>span{display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}.plout .i{width:28px;height:28px}.plout b{font-size:16px;line-height:1.4}.plout small{font-size:13px;color:var(--mute)}
+body.plmove .plout{display:grid}.plout:has(.pc){background:var(--warn);color:var(--bg);border-color:var(--warn)}.plout:has(.pc) small{color:inherit}
+.plout .pc{position:absolute;inset:0;opacity:0!important;pointer-events:none}
+@media(hover:hover) and (pointer:fine){.dlist .pc{cursor:grab}}
+@media(max-width:900px){.plout{position:fixed;inset:auto 12px calc(12px + env(safe-area-inset-bottom));height:104px;z-index:700}.plout .i{display:none}}
+.toast.act.show{pointer-events:auto;display:flex;gap:14px;align-items:center}.toast button{border:0;background:none;color:inherit;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;min-height:32px;padding:0 4px;white-space:nowrap;cursor:pointer}
+.drag-ghost{opacity:.95!important;box-shadow:0 18px 30px -10px rgba(0,0,0,.4);z-index:900!important}
