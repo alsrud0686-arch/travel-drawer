@@ -439,11 +439,36 @@ function tBudget(t) {
 
 /* pack tab */
 const PACK_TEMPLATE = [['공동 준비물', ['보조배터리', '충전기', '상비약', '우산']], ['출발 전 할 일', ['항공권 예매', '숙소 예약', '출발 전날 날씨 확인']]];
+const PACK_ME = ['여권', '지갑·카드', '휴대폰 충전기', '속옷·양말', '세면도구', '잠옷', '개인 약'];
+/* 누구 준비물인지: 정해둔 사람, 없으면 묶음 이름이 ‘민경 …’처럼 시작하는지로 */
+const pkWho = (t, x) => x.who != null ? x.who : t.people.find(n => x.group === n || String(x.group || '').startsWith(n + ' ')) || '';
+const pkOwners = t => ['', ...new Set([...t.people, ...t.pack.map(x => pkWho(t, x)).filter(Boolean)])];
+const pkName = w => w || '공동', pkDef = w => w ? '개인 준비물' : '공동 준비물';
 function tPack(t) {
   if (S.packm === 'shop' && !t._ro) { tShop(t); return; }
-  const groups = [...new Set(t.pack.map(x => x.group))], done = t.pack.filter(x => x.done).length;
-  $('#tbody').innerHTML = shopSeg(t) + `<div class="packh"><div><h2>여행 준비물</h2><span class="muted" style="font-size:14px"><span data-count="${done}">0</span> / ${t.pack.length}개 준비 완료</span></div><form class="addrow" id="packForm" style="grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;min-width:min(100%,520px)"><input id="kGroup" list="kGroups" placeholder="묶음 (예: 공동 준비물)" aria-label="묶음" value="${h(S.lastGroup || groups[0] || '공동 준비물')}"><datalist id="kGroups">${groups.map(g => `<option value="${h(g)}">`).join('')}</datalist><input id="kText" placeholder="준비물" required aria-label="준비물"><button class="btn pri" type="submit">${ic('plus')}추가</button></form></div><div class="meter" style="margin-bottom:22px"><i data-w="${t.pack.length ? done / t.pack.length * 100 : 0}"></i></div><div class="groups">${groups.map((g, i) => { const all = t.pack.filter(x => x.group === g), dn = all.filter(x => x.done).length; return `<section class="grp ${dn === all.length ? 'full' : ''}" style="--i:${i}"><h3>${ic('bag')}${h(g)} <small class="muted" style="margin-left:auto;font-size:13px;font-weight:400">${dn}/${all.length}</small></h3>${all.map(x => `<div class="ck ${x.done ? 'done' : ''}"><label><input type="checkbox" data-f="ck" data-id="${h(x.id)}" ${x.done ? 'checked' : ''}><span>${h(x.text)}</span></label><button class="x" data-a="rmPack" data-id="${h(x.id)}" aria-label="${h(x.text)} 삭제">${ic('x')}</button></div>`).join('')}</section>`; }).join('') || `<div class="empty">아직 준비물이 없어요.<button class="btn ghost" data-a="packTemplate">${ic('sparkle')}기본 준비물 넣기</button></div>`}</div>`;
+  const own = pkOwners(t), V = own.includes(S.packw) ? S.packw : 'all', of = w => t.pack.filter(x => pkWho(t, x) === w), cnt = l => `${l.filter(x => x.done).length}/${l.length}`, multi = own.length > 1 && !t._ro, tgt = S.packt != null && (own.includes(S.packt) || S.packt === '*') ? S.packt : V === 'all' ? '' : V;
+  const gname = tgt === '*' ? pkDef('x') : (S.packg && S.packg[tgt]) || (of(tgt)[0] || {}).group || pkDef(tgt);
+  const card = (w, g, i) => { const all = of(w).filter(x => x.group === g), dn = all.filter(x => x.done).length; return `<section class="grp ${dn === all.length ? 'full' : ''}" style="--i:${i}"><h3>${ic('bag')}${h(w && g.startsWith(w + ' ') ? g.slice(w.length + 1) : g)} <small class="muted" data-pc style="margin-left:auto;font-size:13px;font-weight:400">${dn}/${all.length}</small></h3>${all.map(x => `<div class="ck ${x.done ? 'done' : ''}"><label><input type="checkbox" data-f="ck" data-id="${h(x.id)}" ${x.done ? 'checked' : ''}><span>${h(x.text)}</span></label><button class="x" data-a="editPack" data-id="${h(x.id)}" aria-label="${h(x.text)} 고치기">${ic('edit')}</button><button class="x" data-a="rmPack" data-id="${h(x.id)}" aria-label="${h(x.text)} 삭제">${ic('x')}</button></div>`).join('')}</section>`; };
+  const list = (w, i0) => { const gs = [...new Set(of(w).map(x => x.group))]; return gs.length ? `<div class="groups">${gs.map((g, i) => card(w, g, i0 + i)).join('')}</div>` : `<div class="empty pkem">${w ? `${h(w)}님 준비물이 아직 없어요.` : '공동 준비물이 아직 없어요.'}${t._ro ? '' : `<button class="btn ghost" data-a="packTemplate" data-k="${h(w)}">${ic('sparkle')}기본 준비물 넣기</button>`}</div>`; };
+  const seen = V === 'all' ? t.pack : of(V), done = seen.filter(x => x.done).length;
+  $('#tbody').innerHTML = shopSeg(t) + `<div class="packh"><div><h2>${V === 'all' ? '여행 준비물' : V ? h(V) + ' 준비물' : '공동 준비물'}</h2><span class="muted" style="font-size:14px"><span id="pkN">${done}</span> / ${seen.length}개 준비 완료</span></div>${multi ? `<div class="pkv" role="group" aria-label="누구 준비물">${[['all', '전체', t.pack], ...own.map(w => [w, pkName(w), of(w)])].map(([k, l, xs]) => `<button class="chip" data-a="packWho" data-k="${h(k)}" aria-pressed="${V === k}">${h(l)} <small>${cnt(xs)}</small></button>`).join('')}</div>` : ''}</div>
+  <div class="meter" style="margin-bottom:14px"><i data-w="${seen.length ? done / seen.length * 100 : 0}"></i></div>
+  <form class="pkf${multi ? '' : ' one'}" id="packForm">${multi ? `<select id="kWho" aria-label="누구 준비물">${own.map(w => `<option value="${h(w)}" ${tgt === w ? 'selected' : ''}>${h(pkName(w))}</option>`).join('')}<option value="*" ${tgt === '*' ? 'selected' : ''}>각자 하나씩</option></select>` : ''}<input id="kGroup" list="kGroups" placeholder="묶음" aria-label="묶음" value="${h(gname)}"><datalist id="kGroups">${[...new Set(t.pack.map(x => x.group))].map(g => `<option value="${h(g)}">`).join('')}</datalist><input id="kText" placeholder="준비물" required aria-label="준비물" maxlength="60"><button class="btn pri" type="submit">${ic('plus')}추가</button></form>
+  ${V === 'all' && multi ? own.map((w, i) => `<section class="pko" data-w1="${h(w)}"><h3><span class="shi p">${h(pkName(w).slice(0, 2))}</span>${h(pkName(w))}${w ? '' : ' 준비물'} <small class="muted" data-po>${cnt(of(w))}</small></h3>${list(w, i * 2)}</section>`).join('') : V === 'all' ? list('', 0) : list(V, 0)}`;
+  const kw = $('#kWho'); if (kw) kw.onchange = () => { S.packt = kw.value; const w = kw.value; $('#kGroup').value = w === '*' ? pkDef('x') : (S.packg && S.packg[w]) || (of(w)[0] || {}).group || pkDef(w); };
   requestAnimationFrame(() => requestAnimationFrame(() => $$('[data-w]').forEach(e => e.style.width = e.dataset.w + '%')));
+}
+/* 체크할 때는 숫자만 바꿔요 */
+function pkCount(t) {
+  $$('#tbody .grp,#tbody .pko').forEach(g => { const c = $$('input[data-f=ck]', g), n = c.filter(x => x.checked).length, e = $(g.matches('.grp') ? '[data-pc]' : '[data-po]', g); if (e) e.textContent = `${n}/${c.length}`; if (g.matches('.grp')) g.classList.toggle('full', n === c.length); });
+  const c = $$('#tbody input[data-f=ck]'), n = c.filter(x => x.checked).length; $('#pkN').textContent = n; $('#tbody .meter i').style.width = (c.length ? n / c.length * 100 : 0) + '%';
+  $$('.pkv [data-k]').forEach(b => { const k = b.dataset.k, l = t.pack.filter(x => k === 'all' || pkWho(t, x) === k); $('small', b).textContent = `${l.filter(x => x.done).length}/${l.length}`; });
+  const sg = $('.shseg [data-k=pack] small'); if (sg) sg.textContent = `${t.pack.filter(x => x.done).length}/${t.pack.length}`; return n === c.length;
+}
+function packForm2(t, x) {
+  const w = pkWho(t, x), own = pkOwners(t); modal(`<h2>준비물 고치기<button type="button" class="ib" data-a="mclose" aria-label="닫기">${ic('x')}</button></h2><form id="pkF"><label>준비물<input id="pkT" value="${h(x.text)}" required maxlength="60"></label><div class="g2"><label>누구 것<select id="pkW">${own.map(o => `<option value="${h(o)}" ${o === w ? 'selected' : ''}>${h(pkName(o))}</option>`).join('')}</select></label><label>묶음<input id="pkG" list="pkGl" value="${h(x.group)}"><datalist id="pkGl">${[...new Set(t.pack.map(y => y.group))].map(g => `<option value="${h(g)}">`).join('')}</datalist></label></div><div class="foot2"><button type="button" class="btn ghost" data-a="mclose">취소</button><button class="btn pri" type="submit">저장</button></div></form>`);
+  const id = x.id; $('#pkW').onchange = e => { const g = $('#pkG'); if (Object.values(own).some(o => g.value === pkDef(o)) || !g.value) g.value = pkDef(e.target.value); };
+  $('#pkF').onsubmit = e => { e.preventDefault(); const q = T(), y = q.pack.find(z => z.id === id); if (y) { y.text = $('#pkT').value.trim() || y.text; y.who = $('#pkW').value; y.group = $('#pkG').value.trim() || pkDef(y.who); save(q); } close(); tPack(q); };
 }
 
 /* ── modals ── */
@@ -590,7 +615,8 @@ document.addEventListener('click', e => {
     roadCalc: async () => { const line = dayLine(t, S.rday); if (line.length < 2) return; b.disabled = true; b.textContent = '계산 중…'; try { const r = await roadRoute(line.map(x => [x.p.lat, x.p.lng]), S.mode); S.road[t.id + '|' + S.rday + '|' + S.mode + '|' + line.map(x => x.p.id).join(',')] = r; $('.route-wrap').outerHTML = routeBox(t); rmap(t); motion.after(); toast('실제 도로 경로를 그렸어요'); } catch (err) { b.disabled = false; b.textContent = '다시 시도'; toast('지금은 길찾기 서버에 연결할 수 없어요'); } },
     rmExp: () => { t.budget.items = t.budget.items.filter(x => x.id !== id); save(t); tBudget(t); motion.after(); },
     rmPack: () => { t.pack = t.pack.filter(x => x.id !== id); save(t); tPack(t); motion.after(); },
-    packTemplate: () => { PACK_TEMPLATE.forEach(([g, xs]) => xs.forEach(x => t.pack.push({ id: uid(), group: g, text: x, done: false }))); save(t); tPack(t); motion.after(); },
+    packTemplate: () => { if (k) PACK_ME.forEach(x => t.pack.push({ id: uid(), who: k, group: pkDef(k), text: x, done: false })); else PACK_TEMPLATE.forEach(([g, xs]) => xs.forEach(x => t.pack.push({ id: uid(), who: '', group: g, text: x, done: false }))); save(t); tPack(t); motion.after(); },
+    packWho: () => { S.packw = k; S.packt = null; tPack(t); motion.after(); $$('.pkv [data-k]').find(x => x.dataset.k === k)?.focus({ preventScroll: true }); }, editPack: () => { const x = t.pack.find(y => y.id === id); x && packForm2(t, x); },
     addPhoto: () => $('#photoFile').click(), cover: () => { t.cover = id; save(t); tNote(t); hydrate(); },
     rmPhoto: () => ask('이 사진을 여행에서 뺄까요? 이 브라우저에서도 지워져요.', async () => { t.photos = t.photos.filter(x => x !== id); if (t.cover === id) t.cover = t.photos[0] || ''; save(t); tNote(t); hydrate(); try { await idb.del(id); } catch (e) { } }, '빼기'),
     delTrip: () => { const n = t.name, cl = t._c, own = cl && C.user && cl.owner === C.user.uid; close(); setTimeout(() => ask(cl ? (own ? `‘${n}’ 여행을 삭제할까요? 함께하는 사람들 화면에서도 사라지고 되돌릴 수 없어요.` : `‘${n}’ 여행에서 나갈까요? 내 화면에서만 사라지고, 다른 사람들은 계속 쓸 수 있어요.`) : `‘${n}’ 여행을 통째로 삭제할까요? 되돌릴 수 없어요. 먼저 백업해두면 안전해요.`, async () => { if (cl) { if (!C.user) { toast('구글로 로그인한 뒤 다시 시도해주세요'); return; } if (!await tripRef(t, async (fs, ref) => { if (own) { await fs.deleteDoc(fs.doc(C.db, 'pub', t.id)).catch(() => { }); await tkPurge(t.id); await fs.deleteDoc(ref); } else await fs.updateDoc(ref, { members: fs.arrayRemove(C.user.uid) }); })) return; delete C.base[t.id]; C.dirty.delete(t.id); saveBase(); } t.photos.forEach(p => idb.del(p).catch(() => { })); delete S.trips[t.id]; S.cur = list()[0]?.id || null; save(); go('archive'); toast(cl && !own ? '여행에서 나왔어요' : '여행을 삭제했어요'); }, cl && !own ? '나가기' : '삭제'), 220); },
@@ -642,12 +668,8 @@ document.addEventListener('change', e => {
   if (el.id === 'addDay') { S.addDay = +el.value; tPlan(t); }
   else if (el.dataset.f === 'mvday') { const x = t.plan.find(y => y.id === el.dataset.id); moveTo(t, x, +el.value); save(t); tPlan(t); }
   else if (el.dataset.f === 'ck') {
-    const x = t.pack.find(y => y.id === el.dataset.id); x.done = el.checked; save(t);
-    const row = el.closest('.ck'); row.classList.toggle('done', x.done);
-    const g = t.pack.filter(y => y.group === x.group), all = t.pack.filter(y => y.done).length;
-    const grp = el.closest('.grp'); grp.classList.toggle('full', g.every(y => y.done)); grp.querySelector('h3 small').textContent = `${g.filter(y => y.done).length}/${g.length}`;
-    $('.packh [data-count]').textContent = all; $('.packh').nextElementSibling.firstElementChild.style.width = (all / t.pack.length * 100) + '%';
-    if (x.done && g.every(y => y.done)) { const r = grp.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + 30, all === t.pack.length ? 160 : 60); toast(all === t.pack.length ? '준비 끝! 이제 떠나기만 하면 돼요 ✈️' : `‘${x.group}’ 준비 완료!`); }
+    const x = t.pack.find(y => y.id === el.dataset.id); if (!x) return; x.done = el.checked; save(t); el.closest('.ck').classList.toggle('done', x.done);
+    const all = pkCount(t), grp = el.closest('.grp'); if (x.done && grp.classList.contains('full')) { const r = grp.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + 30, all ? 160 : 60); if (all) toast(S.packw && S.packw !== 'all' ? `${S.packw}님 준비 끝! ✦` : '준비 끝! 이제 떠나기만 하면 돼요 ✦'); }
   }
   else if (el.id === 'btotal') { tBudget(t); motion.after(); }
   else if (el.id === 'bcur') { t.budget.cur = el.value; save(t); tBudget(t); motion.after(); }
@@ -665,7 +687,7 @@ document.addEventListener('submit', e => {
     S.lastPayer = payer; S.lastCur = cur; S.lastCat = it.cat; t.budget.items.push(it); save(t); tBudget(t); motion.after(); $('#eLabel').focus();
   }
   if (e.target.id === 'shopForm') { e.preventDefault(); shopAdd(t); return; }
-  if (e.target.id === 'packForm') { e.preventDefault(); const g = $('#kGroup').value.trim() || '준비물', x = $('#kText').value.trim(); if (!x) return; S.lastGroup = g; t.pack.push({ id: uid(), group: g, text: x, done: false }); save(t); tPack(t); motion.after(); $('#kText').focus(); }
+  if (e.target.id === 'packForm') { e.preventDefault(); const x = $('#kText').value.trim(), w = $('#kWho') ? $('#kWho').value : '', g = $('#kGroup').value.trim() || pkDef(w); if (!x) return; (S.packg = S.packg || {})[w] = g; S.packt = w; (w === '*' ? t.people : [w]).forEach(o => t.pack.push({ id: uid(), who: o, group: g, text: x, done: false })); if (S.packw != null && S.packw !== 'all' && w !== S.packw) S.packw = w === '*' ? 'all' : w; save(t); tPack(t); motion.after(); $('#kText').focus(); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modal').innerHTML) close(); if (e.key === 'Enter' && e.target.matches('.pc input')) e.target.blur(); });
 
@@ -1540,7 +1562,7 @@ const RO_OK = new Set(['reload', 'detMore', 'detGo', 'near', 'nearRe', 'nearCat'
 const pubCopy = t => { const o = strip(t); delete o.booking; delete o.budget; delete o.shop; delete o.shopTx; o.link = ''; (o.places || []).forEach(p => { delete p.link; }); o.bookings = (o.bookings || []).map(b => ({ id: b.id, type: b.type, title: b.title, date: b.date || '', time: b.time || '', end: b.end || '', endTime: b.endTime || '', where: b.where || '', f: Object.fromEntries(Object.entries(b.f || {}).filter(([k]) => ['airline', 'flight', 'number', 'mode', 'from', 'to', 'company', 'car', 'room'].includes(k))) })); o.photos = []; o.cover = '';
   // 예약에서 온 일정 메모(예약번호·좌석)는 빼고, 직접 적은 글에 예약번호가 있어도 가려요
   const codes = (t.bookings || []).map(b => String(b.code || '').trim()).filter(c => c.length >= 4), hide = v => typeof v === 'string' ? codes.reduce((x, c) => x.split(c).join('(비공개)'), v) : v;
-  (o.plan || []).forEach(x => { if (x.bk) x.memo = ''; x.memo = hide(x.memo); x.title = hide(x.title); }); (o.places || []).forEach(p => { p.memo = hide(p.memo); }); (o.pack || []).forEach(p => { p.text = hide(p.text); }); o.note = hide(o.note); for (const d in o.diary || {}) o.diary[d] = hide(o.diary[d]);
+  (o.plan || []).forEach(x => { if (x.bk) x.memo = ''; x.memo = hide(x.memo); x.title = hide(x.title); }); (o.places || []).forEach(p => { p.memo = hide(p.memo); }); o.pack = (o.pack || []).filter(p => !pkWho(t, p)); o.pack.forEach(p => { p.text = hide(p.text); }); o.note = hide(o.note); for (const d in o.diary || {}) o.diary[d] = hide(o.diary[d]);
   return o; };
 const pubLink = t => `${location.origin}${location.pathname}#t=${t.id}`;
 function startPub() {
@@ -1799,7 +1821,7 @@ fitCol: () => { const v = fitFlat(t, cur()); if (fitC2(S.fslot, v)) v.c2 = PX.PA
     fitPrev: () => { const p = fitRaw(t, S.fday - 1, S.fwho); if (!p) return; if (!isObj(t.fits[S.fday])) t.fits[S.fday] = {}; t.fits[S.fday][S.fwho] = clone(p); save(t); fitDraw(t, true); },
     fitClear: () => { if (t.fits[S.fday]) delete t.fits[S.fday][S.fwho]; save(t); fitDraw(t); },
     fitLook: () => { t.looks[S.fwho] = fitLook(t, S.fwho) === 'm' ? 's' : 'm'; save(t); fitDraw(t, true); },
-    fitPack: () => { let c = 0; fitPeople(t).forEach(n => { const g = `${n} 옷`; fitPackList(t, n).forEach(x => { if (!t.pack.some(y => y.group === g && y.text === x.nm)) { t.pack.push({ id: uid(), group: g, text: x.nm, done: false }); c++; } }); }); save(t); toast(c ? `옷 ${c}개를 준비물에 넣었어요 ✦` : '이미 준비물에 다 있어요'); },
+    fitPack: () => { let c = 0; fitPeople(t).forEach(n => { const g = `${n} 옷`; fitPackList(t, n).forEach(x => { if (!t.pack.some(y => y.group === g && y.text === x.nm)) { t.pack.push({ id: uid(), who: t.people.includes(n) ? n : '', group: g, text: x.nm, done: false }); c++; } }); }); save(t); toast(c ? `옷 ${c}개를 준비물에 넣었어요 ✦` : '이미 준비물에 다 있어요'); },
     fitPhoto: () => fitPhotoForm(t), fitEx: () => fitSay(t, k), fitUndo: () => fitSay(t, '되돌려줘')
   };
 }
@@ -1965,7 +1987,7 @@ function lgDiff(b, a) {
   return out;
 }
 const lgKeys = c => [...new Set(Object.keys(c.a || {}).map(f => LG_F[f] || '내용'))];
-function lgWhere(c) { const d = c.k === 'plan' ? (c.op === 'order' ? c.d : c.op === 'edit' ? c.d : (c.a || c.b).day) : c.k === 'diary' ? c.id : c.k === 'fits' ? c.id.split('|')[0] : ''; return ({ plan: '일정', places: '장소 지도', bookings: '예약', pack: '준비물', shop: '쇼핑리스트', items: '예산·정산', budget: '예산·정산', closet: '코디', fits: '코디', looks: '코디', diary: '여행 노트', info: '여행 정보' })[c.k] + (d ? ' DAY ' + d : ''); }
+function lgWhere(c) { const d = c.k === 'plan' ? (c.op === 'order' ? c.d : c.op === 'edit' ? c.d : (c.a || c.b).day) : c.k === 'diary' ? c.id : c.k === 'fits' ? c.id.split('|')[0] : ''; if (c.k === 'pack') { const x = c.a && c.a.text ? c.a : c.b && c.b.text ? c.b : null, w = c.full ? c.full[1].who : x && x.who; if (w) return '준비물 · ' + w; } return ({ plan: '일정', places: '장소 지도', bookings: '예약', pack: '준비물', shop: '쇼핑리스트', items: '예산·정산', budget: '예산·정산', closet: '코디', fits: '코디', looks: '코디', diary: '여행 노트', info: '여행 정보' })[c.k] + (d ? ' DAY ' + d : ''); }
 function lgText(c) {
   if (c.op === 'order') return `DAY ${c.d} 순서를 바꿨어요`;
   if (c.k === 'diary') return !c.a.v ? `DAY ${c.id} 기록을 지웠어요` : `DAY ${c.id} 기록을 ${c.b.v ? '고쳤어요' : '썼어요'}`;
@@ -2043,6 +2065,7 @@ function lgRevert(e) {
 
 /* 전·후 보여주기 */
 function lgVal(t, c, f, v) {
+  if (f === 'who' && c.k === 'pack') return v || '공동';
   if (v === null || v === undefined || v === '' || v === false) return '없음'; if (v === true) return '켬';
   if (f === 'day') return 'DAY ' + v; if (f === 'place' && c.k === 'plan') { const p = pById(t, v); return p ? p.name : '지워진 장소'; }
   if (f === 'price' && c.k === 'shop') return shY(t, v); if (f === 'done' && c.k === 'shop') return '샀어요'; if (f === 'hours') return (v.txt || []).join(', '); if (f === 'amount' || f === 'total') return won(v); if (Array.isArray(v)) return v.join(', ');
