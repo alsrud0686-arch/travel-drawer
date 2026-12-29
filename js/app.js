@@ -125,7 +125,7 @@ const DAYC = { light: ['#7a52c9', '#3b8aa0', '#7c8a1e', '#b0577f', '#c27a17'], d
 const dayColor = d => DAYC[DARK.matches ? 'dark' : 'light'][((d || 1) - 1) % 5];
 const GLIGHT = [{ elementType: 'geometry', stylers: [{ color: '#f6f5f0' }] }, { elementType: 'labels.text.fill', stylers: [{ color: '#5f5b66' }] }, { elementType: 'labels.text.stroke', stylers: [{ color: '#f6f5f0' }] }, { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#b9dde7' }] }, { featureType: 'water', elementType: 'labels.text.fill', stylers: [{ color: '#5d8794' }] }, { featureType: 'landscape.natural', elementType: 'geometry', stylers: [{ color: '#eef0e2' }] }, { featureType: 'poi', elementType: 'geometry', stylers: [{ color: '#ecebe2' }] }, { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#e1eac4' }] }, { featureType: 'poi', elementType: 'labels.icon', stylers: [{ saturation: -70 }, { lightness: 15 }] }, { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#ffffff' }] }, { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#e8dcf6' }] }, { featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{ color: '#d4c2ee' }] }, { featureType: 'road', elementType: 'labels.icon', stylers: [{ saturation: -80 }] }, { featureType: 'transit', elementType: 'geometry', stylers: [{ color: '#e6e3dc' }] }, { featureType: 'administrative', elementType: 'geometry.stroke', stylers: [{ color: '#c9c4d6' }] }];
 const GDARK = [{ elementType: 'geometry', stylers: [{ color: '#1e1d24' }] }, { elementType: 'labels.text.fill', stylers: [{ color: '#a7a2ae' }] }, { elementType: 'labels.text.stroke', stylers: [{ color: '#141318' }] }, { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#132730' }] }, { featureType: 'landscape.natural', elementType: 'geometry', stylers: [{ color: '#22232a' }] }, { featureType: 'poi', elementType: 'geometry', stylers: [{ color: '#25242c' }] }, { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#262f24' }] }, { featureType: 'poi', elementType: 'labels.icon', stylers: [{ saturation: -80 }, { lightness: -30 }] }, { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#2e2c36' }] }, { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#3f3358' }] }, { featureType: 'transit', elementType: 'geometry', stylers: [{ color: '#2a2931' }] }];
-const pinHtml = (n, cls, i = 0) => `<div class="pin ${cls}" style="--d:${reduced() ? 0 : Math.min(i, 30) * 45}ms"><span>${h(n)}</span></div>`;
+const pinHtml = (n, cls, i = 0, o = {}) => `<div class="pin ${cls}"${o.id ? ` data-pid="${h(o.id)}" data-n="${h(n)}" role="img" aria-label="${h(o.title || '')}"` : ''}${o.x ? ` data-x="${h(o.x)}"` : ''} style="--d:${reduced() ? 0 : Math.min(i, 30) * 45}ms"><span>${h(n)}</span></div>`;
 function pathSeg(pts) { const seg = []; let tot = 0; for (let i = 1; i < pts.length; i++) { const d = km(pts[i - 1], pts[i]); seg.push(d); tot += d; } return { seg, tot }; }
 function along(pts, seg, tot, f) { f *= tot; let i = 0; while (i < seg.length - 1 && f > seg[i]) { f -= seg[i]; i++; } const a = pts[i], b = pts[i + 1], k = seg[i] ? f / seg[i] : 0; return { ll: [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], a, b }; }
 function dropMap(key) { const m = MAPS[key]; if (m) { try { m.remove(); } catch (e) { } delete MAPS[key]; } }
@@ -143,8 +143,8 @@ function leafletMap(el, c, z) {
   let dead = false, raf = 0;
   const A = {
     kind: 'osm', pins: {},
-    pin(ll, n, cls, i, o = {}) { const mk = L.marker(ll, { icon: L.divIcon({ className: '', html: pinHtml(n, cls, i), iconSize: [32, 32], iconAnchor: [16, 39] }), title: o.title || '', draggable: !!o.draggable, zIndexOffset: o.top ? 1000 : 0 }).addTo(m); if (o.onClick) mk.on('click', o.onClick); if (o.onDrag) mk.on('dragend', e => { const p = e.target.getLatLng(); o.onDrag([p.lat, p.lng]); }); if (o.id) A.pins[o.id] = (on, c2, drag) => { const e = mk.getElement()?.querySelector('.pin'); if (e) e.className = 'pin still ' + c2; mk.setZIndexOffset(on ? 1000 : 0); mk.dragging && mk.dragging[drag ? 'enable' : 'disable'](); }; },
-    show(ll, fr, zz) { if (dead) return; const sz = m.getSize(); if (zz) { m.setView(ll, Math.max(m.getZoom(), zz), { animate: false }); m.panBy([sz.x / 2 - fr.x, sz.y / 2 - fr.y], { animate: false }); return; } const q = m.latLngToContainerPoint(ll); if (q.x < fr.l || q.x > fr.r || q.y < fr.t || q.y > fr.b) m.panBy([q.x - fr.x, q.y - fr.y], { animate: !reduced() }); },
+    pin(ll, n, cls, i, o = {}) { const mk = L.marker(ll, { icon: L.divIcon({ className: '', html: pinHtml(n, cls, i, o), iconSize: [32, 32], iconAnchor: [16, 39] }), title: o.id ? '' : o.title || '', draggable: !!o.draggable, zIndexOffset: o.top ? 1000 : 0 }).addTo(m); if (o.onClick) mk.on('click', o.onClick); if (o.onDrag) mk.on('dragend', e => { const p = e.target.getLatLng(); o.onDrag([p.lat, p.lng]); }); if (o.id) A.pins[o.id] = (on, c2, drag) => { const e = mk.getElement()?.querySelector('.pin'); if (e) e.className = 'pin still ' + c2; mk.setZIndexOffset(on ? 1000 : 0); mk.dragging && mk.dragging[drag ? 'enable' : 'disable'](); }; },
+    show(ll, fr, zz) { if (dead) return; const sz = m.getSize(); if (zz) { m.setView(ll, Math.max(m.getZoom(), zz), { animate: false }); m.panBy([sz.x / 2 - fr.x, sz.y / 2 - fr.y], { animate: false }); return; } const q = m.latLngToContainerPoint(ll); m.panBy([q.x - fr.x, q.y - fr.y], { animate: !reduced() }); },
     line(pts, d, road) { L.polyline(pts, { className: 'route' + (road ? ' road' : '') + ' d' + (((d || 1) - 1) % 5 + 1), interactive: false }).addTo(m); },
     fit(pts, cc, zz, mx = 14) { if (pts.length > 1) m.fitBounds(L.latLngBounds(pts), { padding: [50, 50], maxZoom: mx, animate: false }); else if (pts.length === 1) m.setView(pts[0], 13, { animate: false }); else if (cc) m.setView(cc, zz || 10, { animate: false }); },
     view(ll, zz) { m.setView(ll, Math.max(m.getZoom(), zz), { animate: false }); },
@@ -171,7 +171,7 @@ function googleMap(el, c, z) {
   class Html extends g.OverlayView {
     constructor(pos, html, ax, ay, o = {}) { super(); this.pos = LL(pos); this.html = html; this.ax = ax; this.ay = ay; this.o = o; this.setMap(map); }
     onAdd() {
-      const d = this.div = document.createElement('div'); d.style.cssText = `position:absolute;cursor:${this.o.onClick || this.o.draggable ? 'pointer' : 'default'};z-index:${this.o.z || 1};touch-action:none`; d.innerHTML = this.html; if (this.o.title) d.title = this.o.title;
+      const d = this.div = document.createElement('div'); d.style.cssText = `position:absolute;cursor:${this.o.onClick || this.o.draggable ? 'pointer' : 'default'};z-index:${this.o.z || 1};touch-action:none`; d.innerHTML = this.html; if (this.o.title && !this.o.id) d.title = this.o.title;
       if (this.o.passive) d.style.pointerEvents = 'none';
       (this.o.passive ? this.getPanes().overlayLayer : this.getPanes().overlayMouseTarget).appendChild(d);
       g.OverlayView.preventMapHitsAndGesturesFrom(d);
@@ -187,11 +187,11 @@ function googleMap(el, c, z) {
   }
   const A = {
     kind: 'google', pins: {},
-    pin(ll, n, cls, i, o = {}) { const k = new Html(ll, pinHtml(n, cls, i), 16, 39, { ...o, z: o.top ? 20 : 10 }); items.push(k); if (o.id) A.pins[o.id] = (on, c2, drag) => { k.o.draggable = drag; k.o.z = on ? 20 : 10; if (!k.div) return; k.div.style.zIndex = k.o.z; k.div.style.cursor = 'pointer'; const e = k.div.querySelector('.pin'); if (e) e.className = 'pin still ' + c2; }; A._pj = k; },
+    pin(ll, n, cls, i, o = {}) { const k = new Html(ll, pinHtml(n, cls, i, o), 16, 39, { ...o, z: o.top ? 20 : 10 }); items.push(k); if (o.id) A.pins[o.id] = (on, c2, drag) => { k.o.draggable = drag; k.o.z = on ? 20 : 10; if (!k.div) return; k.div.style.zIndex = k.o.z; k.div.style.cursor = 'pointer'; const e = k.div.querySelector('.pin'); if (e) e.className = 'pin still ' + c2; }; A._pj = k; },
     show(ll, fr, zz) {
       if (dead) return; const W = el.clientWidth, H = el.clientHeight;
       if (zz) { if (map.getZoom() < zz) map.setZoom(zz); map.setCenter(LL(ll)); map.panBy(W / 2 - fr.x, H / 2 - fr.y); return; }
-      const q = A._pj && A._pj.getProjection()?.fromLatLngToContainerPixel(LL(ll)); if (!q) return; if (q.x < fr.l || q.x > fr.r || q.y < fr.t || q.y > fr.b) map.panBy(q.x - fr.x, q.y - fr.y);
+      const q = A._pj && A._pj.getProjection()?.fromLatLngToContainerPixel(LL(ll)); if (!q) { map.panTo(LL(ll)); return; } map.panBy(q.x - fr.x, q.y - fr.y);
     },
     line(pts, d, road) {
       const col = dayColor(d);
@@ -334,15 +334,15 @@ function tMap(t) {
   });
 }
 const pinCls = (t, p) => S.sel === p.id ? 'on' : p.cat === '숙소' ? 'stay' : daysOf(t, p.id).length ? '' : 'soft';
-/* 카드에 안 가리는 빈 곳: 넓은 화면은 카드 오른쪽, 좁은 화면은 카드 위쪽 */
-function freeBox() {
-  const M = $('#tmap'), D = $('#det .det'), W = M?.clientWidth || 600, H = M?.clientHeight || 440; let l = 34, r = W - 34, t = 96, b = H - 24;
-  if (D && S.sel && M) { const a = M.getBoundingClientRect(), d = D.getBoundingClientRect(), right = d.right - a.left, top = d.top - a.top; if (W - right > 220) l = right + 34; else b = Math.max(t + 20, top - 14); }
-  return { l, r, t, b, x: (l + r) / 2, y: Math.min(b, (t + b) / 2 + 12) };
+/* 고른 핀이 올 자리: 지도 한가운데. 카드에 가리면 카드 위쪽이나 오른쪽 */
+function freeBox(id = 'tmap') {
+  const M = $('#' + id), D = id === 'tmap' && S.sel && $('#det .det'), W = M?.clientWidth || 600, H = M?.clientHeight || 440; let x = W / 2, y = H / 2 + (id === 'tmap' ? 30 : 23);
+  if (D && M) { const a = M.getBoundingClientRect(), d = D.getBoundingClientRect(), L0 = d.left - a.left, R0 = d.right - a.left, T0 = $('#det').getBoundingClientRect().top - a.top; /* 카드가 올라오는 중이어도 다 올라온 자리로 */ if (x + 30 > L0 && x - 30 < R0 && y + 14 > T0) { if (T0 > 100) y = T0 - 16; else if (W - R0 > 80) x = (R0 + W) / 2; } }
+  return { x, y };
 }
 /* 장소 고르기: 지도를 새로 그리지 않고 핀과 카드만 바꿔요 */
 function pickSel(id, far) {
-  const t = T(), m = MAPS.t; if (!t) return; const old = S.sel; S.sel = id; if (!far) S.detx = false;
+  tipHide(); PT.mute = Date.now() + 450; const t = T(), m = MAPS.t; if (!t) return; const old = S.sel; S.sel = id; if (!far) S.detx = false;
   if (!m || !m.pins || S.tab !== 'map' || S.pick || !$('#det')) { tMap(t); return; }
   [old, id].forEach(k => { const p = k && pById(t, k); if (p && m.pins[k]) m.pins[k](S.sel === k, pinCls(t, p), S.sel === k && !t._ro); });
   $$('#items .it').forEach(x => { const on = x.dataset.id === id; x.setAttribute('aria-current', on); if (on && far !== 'list') { const b = $('#items'); if (b.scrollHeight > b.clientHeight) b.scrollTo({ top: x.offsetTop - b.offsetTop - 60, behavior: reduced() ? 'auto' : 'smooth' }); } });
@@ -398,9 +398,9 @@ function routeBox(t) {
   const d = S.rday, line = dayLine(t, d), rk = t.id + '|' + d + '|' + S.mode + '|' + line.map(x => x.p.id).join(','), road = S.road[rk];
   let tot = 0, totm = 0;
   const legs = line.map((x, i) => {
-    if (!i) return `<li style="--i:0"><i>1</i><b>${h(x.p.name)}</b><span>${h(x.x.time || '')}</span></li>`;
+    if (!i) return `<li data-x="${h(x.x.id)}" style="--i:0"><i>1</i><b>${h(x.p.name)}</b><span>${h(x.x.time || '')}</span></li>`;
     let dist, min; if (road && road.legs[i - 1]) { dist = road.legs[i - 1].distance / 1000; min = Math.max(1, Math.round(road.legs[i - 1].duration / 60)); } else { const e = est(km([line[i - 1].p.lat, line[i - 1].p.lng], [x.p.lat, x.p.lng]), S.mode); dist = e.road; min = e.min; }
-    tot += dist; totm += min; return `<li style="--i:${i}"><i>${i + 1}</i><b>${h(x.p.name)}</b><span>${dist.toFixed(1)}km · ${fmin(min)}</span></li>`;
+    tot += dist; totm += min; return `<li data-x="${h(x.x.id)}" style="--i:${i}"><i>${i + 1}</i><b>${h(x.p.name)}</b><span>${dist.toFixed(1)}km · ${fmin(min)}</span></li>`;
   });
   const miss = [...new Map(t.plan.filter(x => x.day === d && x.place && !has(pById(t, x.place))).map(x => [x.place, pById(t, x.place)])).values()].filter(Boolean);
   return `<div class="route-wrap"><section class="rbox" aria-label="하루 동선"><h3>DAY ${d} 동선<div class="seg"><button data-a="mode" data-k="car" aria-pressed="${S.mode === 'car'}">${ic('car')}차량</button><button data-a="mode" data-k="walk" aria-pressed="${S.mode === 'walk'}">${ic('walk')}도보</button></div></h3><div class="lmap" id="rmap"></div>${line.length > 1 ? `<div class="tot"><div><b data-count="${tot.toFixed(1)}" data-dec="1">0</b><span class="muted">${road ? '실제 도로 이동거리' : '예상 이동거리'} (km)</span></div><div><b>${fmin(totm)}</b><span class="muted">${road ? '실제 도로 이동시간' : '예상 이동시간'}</span></div>${road ? '' : `<button class="btn sm pri" data-a="roadCalc" style="align-self:center">${ic('route')}실제 도로로 계산</button>`}</div>` : ''}${line.length > 2 ? `<div class="optbar"><button class="btn sm" data-a="optDay" data-k="${d}">${ic('sparkle')}동선 자동 정리</button>${S.undo && S.undo.tid === t.id && S.undo.d === d ? `<button class="btn sm ghost" data-a="undoOpt">되돌리기</button>` : ''}<span class="hint">가까운 순서로 다시 짜서 이동 거리를 줄여요</span></div>` : ''}<p class="hint">${road ? `OSRM 길찾기 기준 실제 도로 경로예요 (${S.mode === 'car' ? '자동차' : '도보'}).` : '여행지 밖(출국 공항 등)은 빼고 직선거리에 도로 굴곡을 더해 어림한 값이에요.'}</p>${line.length ? `<ol class="legs">${legs.join('')}</ol>` : '<p class="muted">위치가 있는 장소를 하루 일정에 2곳 이상 담으면 동선을 볼 수 있어요.</p>'}${miss.length ? `<div class="miss"><strong>위치 미지정 ${miss.length}곳은 계산에서 빠져요.</strong>${miss.map(p => `<button class="btn sm ghost" data-a="pick" data-id="${h(p.id)}">${h(p.name)} · 위치 지정</button>`).join('')}</div>` : ''}</section><aside class="rbox"><h3>예약 정보</h3><p class="hint" style="margin:0">항공·숙소·교통 메모를 함께 적어두세요.</p><textarea id="booking" placeholder="예약 번호, 체크인 시간, 이동 메모" style="min-height:340px">${h(t.booking)}</textarea></aside></div>`;
@@ -409,7 +409,7 @@ function rmap(t) {
   const line = dayLine(t, S.rday), day = S.rday;
   mkMap($('#rmap'), 'r', center(t), 10).then(m => {
     if (!m) return; const pts = line.map(x => [x.p.lat, x.p.lng]);
-    line.forEach((x, i) => m.pin(pts[i], i + 1, x.p.cat === '숙소' ? 'stay' : '', i, { title: x.p.name }));
+    line.forEach((x, i) => m.pin(pts[i], i + 1, x.p.cat === '숙소' ? 'stay' : '', i, { id: x.p.id, x: x.x.id, title: x.p.name, onClick: () => { tipHide(); PT.mute = Date.now() + 450; m.show(pts[i], freeBox('rmap')); setTimeout(() => { const e = $(`#rmap .pin[data-x="${CSS.escape(x.x.id)}"]`); e && tipShow(e, true); }, 420); } }));
     const road = S.road[t.id + '|' + day + '|' + S.mode + '|' + line.map(x => x.p.id).join(',')];
     if (road) { const g = road.geometry.coordinates.map(c => [c[1], c[0]]); m.line(g, day, true); m.jet(g.filter((_, i) => i % Math.max(1, Math.floor(g.length / 300)) === 0)); }
     else if (pts.length > 1) { m.line(pts, day); m.jet(pts); }
@@ -1597,6 +1597,7 @@ async function syncPub(id, tr, force) {
   catch (e) { console.warn('pub', e); if (!C.pubWarned) { C.pubWarned = true; toast('공개 설정이 막혔어요 · ☁️ → ‘최신 보안 규칙 복사’를 Firebase 규칙 탭에 붙여넣고 게시해 주세요'); } return false; }
 }
 function roLock(t) {
+  tipHide();
   document.body.classList.toggle('ro', !!(t && t._ro && S.view === 'trip'));
 }
 
@@ -1637,13 +1638,17 @@ let phIO = null;
 /* 구글 사진은 달마다 무료 횟수가 있어서 기기마다 상한을 둬요. 넘으면 간판 그림으로 보여요 */
 const PH_CAP = 240, PHU = new Map(), phMonth = () => 'td.photo.' + iso(new Date()).slice(0, 7), phUsed = () => { try { return +localStorage.getItem(phMonth()) || 0; } catch (e) { return 0; } };
 const phKey = p => p.id + '|' + p.name + '|' + (p.phi || 0), phSet = (el, r) => { el.style.backgroundImage = `url("${r.url}")`; el.classList.add('ph'); if (r.by) el.title = `사진: ${r.by} · Google`; };
+function phLoad(t, p, el) {
+  const c = p && PHU.get(phKey(p)); if (c) { phSet(el, c); return; }
+  if (!p || !useGoogle() || phUsed() >= PH_CAP) return; const k = phKey(p), first = !PHU.has(k); if (first) PHU.set(k, null);
+  placePhoto(t, p).then(r => { if (!r) return; if (first) try { localStorage.setItem(phMonth(), phUsed() + 1); } catch (e) { } const im = new Image(); im.onload = () => { PHU.set(k, r); if (el.isConnected) phSet(el, r); }; im.src = r.url; });
+}
 function loadThumbs(t, root) {
   if (!useGoogle() || !('IntersectionObserver' in window)) return;
   if (phIO) phIO.disconnect();
   phIO = new IntersectionObserver(es => es.forEach(e => {
     if (!e.isIntersecting) return; phIO.unobserve(e.target); const el = e.target, p = pById(t, el.dataset.ph);
-    if (!p || phUsed() >= PH_CAP) return; const k = phKey(p), first = !PHU.has(k); if (first) PHU.set(k, null);
-    placePhoto(t, p).then(r => { if (!r) return; if (first) try { localStorage.setItem(phMonth(), phUsed() + 1); } catch (e) { } const im = new Image(); im.onload = () => { PHU.set(k, r); if (el.isConnected) phSet(el, r); }; im.src = r.url; });
+    phLoad(t, p, el);
   }), { rootMargin: '160px' });
   $$('[data-ph]', root || document).forEach(el => { const p = pById(t, el.dataset.ph), r = p && PHU.get(phKey(p)); r ? phSet(el, r) : phIO.observe(el); });
 }
@@ -2472,6 +2477,37 @@ function shopActs(t, b, id, k) {
   };
 }
 document.addEventListener('input', e => { if (e.target.id === 'shQ') { S.shopq = e.target.value; shChips(T()); } });
+
+/* ── 핀 미리보기: 핀에 마우스를 올리면 정보, 목록과 핀 서로 표시 ── */
+const PT = { el: null, pin: null, tm: 0, mute: 0, hold: false };
+function tipMark(pin, on) {
+  const w = pin && pin.parentElement; if (!w) return; pin.classList.toggle('hov', on);
+  if (on) { if (w._z === undefined) w._z = w.style.zIndex; w.style.zIndex = 2500; } else if (w._z !== undefined) { w.style.zIndex = w._z; delete w._z; }
+}
+function tipRow(pin, on) {
+  if (!on) { $$('.it.hov,.legs li.hov').forEach(x => x.classList.remove('hov')); return; }
+  const x = pin.dataset.x, r = x ? $(`.legs li[data-x="${CSS.escape(x)}"]`) : $(`#items .it[data-id="${CSS.escape(pin.dataset.pid)}"]`); if (!r) return; r.classList.add('hov');
+  const b = $('#items'); if (!x && b && b.scrollHeight > b.clientHeight) { const y = r.offsetTop - b.offsetTop; if (y < b.scrollTop || y + r.offsetHeight > b.scrollTop + b.clientHeight) b.scrollTo({ top: y - 60, behavior: reduced() ? 'auto' : 'smooth' }); }
+}
+function tipHide() { clearTimeout(PT.tm); if (PT.pin) { tipMark(PT.pin, false); tipRow(PT.pin, false); } PT.pin = null; PT.hold = false; PT.el && PT.el.classList.remove('on'); }
+function tipShow(pin, hold) {
+  const t = T(), p = t && pById(t, pin.dataset.pid); if (!p || !pin.isConnected || S.pick) return; if (PT.pin !== pin) tipHide();
+  PT.pin = pin; PT.hold = !!hold; tipMark(pin, true); tipRow(pin, true); if (!pin.dataset.x && S.sel === p.id) return;
+  const el = PT.el || (PT.el = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'ptip', id: 'pinTip' }))); el.setAttribute('role', 'tooltip');
+  const x = pin.dataset.x && t.plan.find(y => y.id === pin.dataset.x), ds = daysOf(t, p.id), dn = x ? x.day : ds[0], d = dn && dayDate(t, dn) || new Date();
+  el.innerHTML = `<span class="dth">${thumb(p)}</span><div><b><i>${h(pin.dataset.n)}</i>${h(p.name)}</b><small>${h(p.cat)}${x ? (x.time ? ' · ' + h(x.time) : '') : ds.length ? ' · DAY ' + ds.join('·') : ' · 일정 미정'}</small>${plInfo(p, d)}${p.memo ? `<small class="pm">${h(p.memo)}</small>` : ''}</div>`;
+  phLoad(t, p, $('[data-ph]', el));
+  const r = pin.getBoundingClientRect(), w = el.offsetWidth, k = el.offsetHeight, M = pin.closest('.lmap')?.getBoundingClientRect() || { left: 0, right: innerWidth }, bar = $('.top')?.getBoundingClientRect().bottom || 0, up = r.top - k - 12 > bar;
+  el.style.left = Math.max(8, Math.min(innerWidth - w - 8, Math.max(M.left + 8, Math.min(M.right - w - 8, r.left + r.width / 2 - w / 2)))) + 'px'; el.style.top = (up ? r.top - k - 12 : Math.min(innerHeight - k - 8, r.bottom + 12)) + 'px'; el.classList.add('on');
+}
+document.addEventListener('pointerover', e => {
+  if (e.pointerType !== 'mouse' || e.buttons || !e.target.closest) return; const pin = e.target.closest('.pin[data-pid]');
+  if (pin) { if (Date.now() < PT.mute || pin === PT.pin) return; clearTimeout(PT.tm); PT.tm = setTimeout(() => tipShow(pin), 110); return; }
+  const it = e.target.closest('#items .it[data-id],.legs li[data-x]'); if (!it || (e.relatedTarget && it.contains(e.relatedTarget))) return;
+  const q = $(it.dataset.x ? `#rmap .pin[data-x="${CSS.escape(it.dataset.x)}"]` : `#tmap .pin[data-pid="${CSS.escape(it.dataset.id)}"]`); if (q) { tipHide(); PT.pin = q; tipMark(q, true); }
+});
+document.addEventListener('pointerout', e => { if (e.pointerType !== 'mouse' || !e.target.closest) return; const x = e.target.closest('.pin[data-pid],#items .it,.legs li'); if (x && !x.contains(e.relatedTarget) && !PT.hold) tipHide(); });
+['pointerdown', 'wheel', 'scroll'].forEach(k => document.addEventListener(k, e => { if (PT.pin && !(k === 'scroll' && e.target === $('#items'))) tipHide(); else if (k !== 'scroll') clearTimeout(PT.tm); }, { capture: true, passive: true }));
 
 /* ── boot ── */
 load(); loadBase(); route(); cloudBoot(); syncUI(); takeShared();

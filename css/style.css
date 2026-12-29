@@ -1000,3 +1000,12 @@ body.plmove .dcol:has(.ghost-card) .dadd{visibility:hidden}
 .sp small.no,.pcp small.no{color:var(--warn);font-weight:600}
 .sp small.hr{white-space:normal}
 .sp .dth .tile b,.pcp .dth .tile b{word-break:break-all;width:2.3em;padding:0;font-size:15px}.sp .dth .tile b{font-size:14px}
+
+/* 핀 미리보기 */
+.ptip{position:fixed;z-index:650;width:max-content;max-width:min(290px,calc(100vw - 16px));display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;padding:10px 12px 10px 10px;background:var(--card);border:1px solid var(--ink);border-radius:6px;box-shadow:0 10px 24px -10px rgba(0,0,0,.4);pointer-events:none;opacity:0;visibility:hidden;transform:translateY(4px)}
+.ptip.on{opacity:1;visibility:visible;transform:none;transition:opacity .14s,transform .18s var(--out)}
+.ptip b{display:block;font-size:15px;line-height:1.35;overflow-wrap:anywhere}.ptip>div>b>i{font-style:normal;font-size:12px;font-weight:700;background:var(--ink);color:var(--card);border-radius:9px;padding:1px 7px;margin-right:6px}
+.ptip small{display:block;font-size:12.5px;line-height:1.5;color:var(--mute)}.ptip small.no{color:var(--warn);font-weight:600}.ptip .pm{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--ink)}
+.ptip .dth .tile b{display:grid;font-size:15px;word-break:break-all;width:2.3em;padding:0}
+.pin{transition:scale .18s var(--spring),filter .18s;transform-origin:50% 50%}.pin.hov{scale:1.28;filter:none;background:var(--acc)}.pin.on.hov{scale:1.08}
+.it.hov,.legs li.hov{background:color-mix(in srgb,var(--lav) 55%,transparent)}
