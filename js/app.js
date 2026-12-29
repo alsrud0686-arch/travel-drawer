@@ -566,7 +566,7 @@ document.addEventListener('click', e => {
     addPhoto: () => $('#photoFile').click(), cover: () => { t.cover = id; save(t); tNote(t); hydrate(); },
     rmPhoto: () => ask('이 사진을 여행에서 뺄까요? 이 브라우저에서도 지워져요.', async () => { t.photos = t.photos.filter(x => x !== id); if (t.cover === id) t.cover = t.photos[0] || ''; save(t); tNote(t); hydrate(); try { await idb.del(id); } catch (e) { } }, '빼기'),
     delTrip: () => { const n = t.name, cl = t._c, own = cl && C.user && cl.owner === C.user.uid; close(); setTimeout(() => ask(cl ? (own ? `‘${n}’ 여행을 삭제할까요? 함께하는 사람들 화면에서도 사라지고 되돌릴 수 없어요.` : `‘${n}’ 여행에서 나갈까요? 내 화면에서만 사라지고, 다른 사람들은 계속 쓸 수 있어요.`) : `‘${n}’ 여행을 통째로 삭제할까요? 되돌릴 수 없어요. 먼저 백업해두면 안전해요.`, async () => { if (cl) { if (!C.user) { toast('구글로 로그인한 뒤 다시 시도해주세요'); return; } if (!await tripRef(t, async (fs, ref) => { if (own) { await fs.deleteDoc(fs.doc(C.db, 'pub', t.id)).catch(() => { }); await tkPurge(t.id); await fs.deleteDoc(ref); } else await fs.updateDoc(ref, { members: fs.arrayRemove(C.user.uid) }); })) return; delete C.base[t.id]; C.dirty.delete(t.id); saveBase(); } t.photos.forEach(p => idb.del(p).catch(() => { })); delete S.trips[t.id]; S.cur = list()[0]?.id || null; save(); go('archive'); toast(cl && !own ? '여행에서 나왔어요' : '여행을 삭제했어요'); }, cl && !own ? '나가기' : '삭제'), 220); },
-    account: accountModal, setup: setupModal, signin: () => signIn(), signout: signOutFlow, upAll: () => { close(); uploadAll(); }, install,
+    account: accountModal, reload: async () => { if (C.dirty.size && navigator.onLine) await pushAll().catch(() => { }); persist(); location.reload(); }, setup: setupModal, signin: () => signIn(), signout: signOutFlow, upAll: () => { close(); uploadAll(); }, install,
     share: () => t && shareModal(t),
     upTrip: async () => { const tr = S.trips[id]; if (!tr || !C.user) return; b.disabled = true; b.textContent = '올리는 중…'; try { const nid = await uploadTrip(tr); render(); shareModal(S.trips[nid]); toast('클라우드에 올렸어요 · 초대 링크를 보내보세요 ✦'); confetti(innerWidth / 2, innerHeight / 3, 70); } catch (err) { console.warn(err); b.disabled = false; b.textContent = '다시 시도'; toast(err.code === 'permission-denied' ? 'Firestore 보안 규칙을 게시했는지 확인해주세요' : '올리지 못했어요 · 연결을 확인해주세요'); } },
     copy: () => copyText(b.dataset.v), copyRules: () => copyText(RULES, '규칙을 복사했어요 · Firestore 규칙 탭에 붙여넣어주세요'),
@@ -724,7 +724,7 @@ async function cloudBoot() {
     try { C.db = fs.initializeFirestore(C.app, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) }); } catch (e) { C.db = fs.getFirestore(C.app); }
     C.auth = au.getAuth(C.app); startPub();
     au.getRedirectResult(C.auth).catch(authErr);
-    au.onAuthStateChanged(C.auth, u => { C.user = u; C.state = u ? 'on' : 'out'; C.asked = false; if (u) startSync(); else stopSync(); syncUI(true); joinPending(); if (S.rendered && S.view === 'trip' && T() && T()._ro) softRender(); openPending(); });
+    au.onAuthStateChanged(C.auth, u => { C.user = u; C.state = u ? 'on' : 'out'; C.asked = false; if (u) startSync(); else stopSync(); syncUI(true); joinPending(); if (S.rendered && S.view === 'trip' && T()) softRender(); openPending(); });
   } catch (e) { console.warn(e); C.state = 'err'; C.err = '동기화 도구를 불러오지 못했어요 · 인터넷 연결을 확인해주세요'; syncUI(); }
   C.booting = false;
 }
@@ -944,7 +944,7 @@ function accountModal() {
   else sync = `<div class="mrow">${avatar(myInfo())}<div style="flex:1"><b>${h(myInfo().n)}</b><div class="muted" style="font-size:13px">${h(C.user.email || '')}</div></div><button class="btn sm ghost" data-a="signout">${ic('out')}로그아웃</button></div><div class="foot2" style="justify-content:flex-start;padding:0"><button type="button" class="btn sm ghost" data-a="copyRules">${ic('copy')}최신 보안 규칙 복사</button><span class="hint" style="align-self:center">Firebase → Firestore → 규칙 탭에 붙여넣고 게시</span></div><div class="locbox" style="gap:8px;font-size:14px"><span>${C.state === 'err' ? `<b style="color:var(--warn)">${h(C.err)}</b>` : `<b>클라우드 여행 ${cloud}개</b> · 실시간으로 맞추는 중`}</span>${local ? `<span>이 브라우저에만 있는 여행 <b>${local}</b>개</span><button class="btn sm pri" data-a="upAll" style="align-self:flex-start">${ic('cloud')}${local}개 모두 올리기</button>` : ''}${cloud ? `<span>공개 중인 여행 <b>${list().filter(t => t._c && t.pub).length}</b>개</span>${list().some(t => t._c && !t.pub) ? `<button class="btn sm" data-a="pubAll" style="align-self:flex-start">${ic('globe')}클라우드 여행 모두 공개하기</button>` : ''}` : ''}</div>${C.src === 'local' ? `<label>다른 기기 연결 링크<span class="hint">폰에서 이 링크를 한 번 열고 같은 구글 계정으로 로그인하면 돼요</span><div class="quick"><input value="${h(setupLink())}" readonly aria-label="다른 기기 연결 링크"><button type="button" class="btn sm" data-a="copy" data-v="${h(setupLink())}">${ic('copy')}복사</button></div></label>` : '<span class="hint">다른 기기에서도 이 사이트를 열고 같은 구글 계정으로 로그인하면 돼요.</span>'}`;
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone, ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const inst = standalone ? '<p style="margin:0">지금 앱으로 쓰고 있어요 ✦ 인터넷이 약해도 한 번 열어본 일정·예약·준비물은 열려요.</p>' : C.bip ? `<p style="margin:0">홈 화면에 아이콘을 두고 앱처럼 열 수 있어요. 해외에서 데이터가 약해도 일정·예약·준비물을 볼 수 있어요.</p><div class="foot2" style="justify-content:flex-start"><button class="btn pri" data-a="install">${ic('phone')}앱으로 설치</button></div>` : ios ? '<p style="margin:0">사파리 아래쪽 <b>공유 버튼</b> → <b>홈 화면에 추가</b>를 누르면 앱처럼 쓸 수 있어요. 한 번 열어본 일정·예약·준비물은 오프라인에서도 보여요.</p>' : '<p style="margin:0">브라우저 메뉴(⋮)에서 <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 누르면 앱처럼 쓸 수 있어요. 한 번 열어본 내용은 오프라인에서도 보여요.</p>';
-  modal(`<div class="acctm"></div><h2>내 서랍<button type="button" class="ib" data-a="mclose" aria-label="닫기">${ic('x')}</button></h2><section class="msec"><h3>${ic('cloud')}동기화 · 함께 편집</h3>${sync}</section><section class="msec"><h3>${ic('phone')}앱으로 쓰기</h3>${inst}</section><section class="msec"><h3>${ic('download')}백업 파일</h3><p style="margin:0" class="muted">클라우드와 별개로 가끔 파일로도 받아두면 더 안전해요.</p><div class="foot2" style="justify-content:flex-start"><button class="btn sm ghost" data-a="export">${ic('download')}백업 파일 받기</button><button class="btn sm ghost" data-a="import">${ic('upload')}가져오기</button></div></section>`);
+  modal(`<div class="acctm"></div><h2>내 서랍<button type="button" class="ib" data-a="mclose" aria-label="닫기">${ic('x')}</button></h2><section class="msec"><h3>${ic('cloud')}동기화 · 함께 편집</h3>${sync}</section><section class="msec"><h3>${ic('phone')}앱으로 쓰기</h3>${inst}</section><section class="msec"><h3>${ic('download')}백업 파일</h3><p style="margin:0" class="muted">클라우드와 별개로 가끔 파일로도 받아두면 더 안전해요.</p><div class="foot2" style="justify-content:flex-start"><button class="btn sm ghost" data-a="export">${ic('download')}백업 파일 받기</button><button class="btn sm ghost" data-a="import">${ic('upload')}가져오기</button></div></section><div class="mrow" style="font-size:13px"><span class="muted" style="flex:1">버전 ${VER}</span><button class="btn sm ghost" data-a="reload">새 버전으로 새로고침</button></div>`);
 }
 const RULES = `rules_version = '2';
 service cloud.firestore {
@@ -1070,6 +1070,24 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); C.bip = e; if
 addEventListener('appinstalled', () => { C.bip = null; toast('앱으로 설치했어요 ✦'); });
 async function install() { if (!C.bip) return; const p = C.bip; C.bip = null; close(); p.prompt(); try { await p.userChoice; } catch (e) { } }
 if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(e => console.warn('sw', e)));
+
+/* 새 버전: 홈 화면 앱은 켜둔 채로 며칠씩 가서, 다시 볼 때마다 새 버전을 확인하고 손을 뗀 사이에 바꿔요 */
+const VER = +((document.querySelector('script[src*="js/app.js"]')?.src.match(/v=(\d+)/) || [])[1] || 0);
+const UP = { next: 0, at: 0, busy: false, shown: false };
+const upIdle = () => { const a = document.activeElement, ed = a && a.matches && a.matches('input,textarea,select') && (a.value || a.closest('#app')); return !ed && !$('#modal').innerHTML && !C.pushing && !C.dirty.size && !$('#tkIn')?.value && !S.pick; };
+function upApply(force) {
+  if (!UP.next || (!force && !upIdle())) return false; const k = 'td.up', p = (sessionStorage.getItem(k) || '').split('|');
+  if (!force && +p[0] === UP.next && Date.now() - p[1] < 6e5) return false; // 같은 버전으로 계속 새로고침하지 않게
+  sessionStorage.setItem(k, UP.next + '|' + Date.now()); persist(); location.reload(); return true;
+}
+async function upCheck(force) {
+  if (!VER || UP.busy || !navigator.onLine || (!force && Date.now() - UP.at < 6e4)) return; UP.busy = true; UP.at = Date.now();
+  try { const m = (await (await fetch('./index.html', { cache: 'no-store' })).text()).match(/js\/app\.js\?v=(\d+)/); if (m && +m[1] > VER) { UP.next = +m[1]; if (!upApply() && !UP.shown) { UP.shown = true; toast('새 버전이 있어요 · 쓰던 걸 마치면 바꿔드릴게요'); } } } catch (e) { }
+  UP.busy = false;
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) upCheck(); });
+addEventListener('pageshow', e => { if (e.persisted) upCheck(); });
+setInterval(() => { if (document.hidden) return; if (UP.next) upApply(); else if (Date.now() - UP.at > 6e5) upCheck(); }, 2e4);
 
 /* ── 여행 중 모드 ── */
 const inTrip = t => { if (!t || t.wish || !t.start) return 0; const a = pd(t.start), e = pd(t.end) || a, n = today(); return n < a || n > e ? 0 : Math.round((n - a) / 864e5) + 1; };
@@ -1489,7 +1507,7 @@ async function pasteLink() {
 }
 
 /* ── 공개 보기: 누구나 보고, 고치기는 초대받은 사람만 ── */
-const RO_OK = new Set(['fitDay', 'fitWho', 'nextPhoto', 'bkType', 'go', 'newTrip', 'open', 'tab', 'ast', 'ay', 'day', 'cat', 'sel', 'desel', 'toggleRoute', 'rday', 'mode', 'roadCalc', 'tday', 'locate', 'copy', 'copyRules', 'account', 'setup', 'signin', 'signout', 'upAll', 'install', 'export', 'import', 'mapSettings', 'openToday', 'share', 'copyPub', 'pubAll']);
+const RO_OK = new Set(['reload', 'fitDay', 'fitWho', 'nextPhoto', 'bkType', 'go', 'newTrip', 'open', 'tab', 'ast', 'ay', 'day', 'cat', 'sel', 'desel', 'toggleRoute', 'rday', 'mode', 'roadCalc', 'tday', 'locate', 'copy', 'copyRules', 'account', 'setup', 'signin', 'signout', 'upAll', 'install', 'export', 'import', 'mapSettings', 'openToday', 'share', 'copyPub', 'pubAll']);
 const pubCopy = t => { const o = strip(t); delete o.booking; delete o.budget; o.link = ''; (o.places || []).forEach(p => { delete p.link; }); o.bookings = (o.bookings || []).map(b => ({ id: b.id, type: b.type, title: b.title, date: b.date || '', time: b.time || '', end: b.end || '', endTime: b.endTime || '', where: b.where || '', f: Object.fromEntries(Object.entries(b.f || {}).filter(([k]) => ['airline', 'flight', 'number', 'mode', 'from', 'to', 'company', 'car', 'room'].includes(k))) })); o.photos = []; o.cover = '';
   // 예약에서 온 일정 메모(예약번호·좌석)는 빼고, 직접 적은 글에 예약번호가 있어도 가려요
   const codes = (t.bookings || []).map(b => String(b.code || '').trim()).filter(c => c.length >= 4), hide = v => typeof v === 'string' ? codes.reduce((x, c) => x.split(c).join('(비공개)'), v) : v;
