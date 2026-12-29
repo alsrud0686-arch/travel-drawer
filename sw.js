@@ -1,5 +1,5 @@
 /* 여행서랍 서비스 워커: 늘 최신 파일을 먼저 받고, 인터넷이 없으면 저장해 둔 걸 보여줘요 */
-const V = 'td-app-36';
+const V = 'td-app-37';
 const KEEP = [V, 'td-lib', 'td-tiles', 'td-data'];
 const SHELL = ['./', './index.html', './css/style.css', './js/app.js', './js/pixel.js', './js/config.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 const LIB = /^https:\/\/(cdn\.jsdelivr\.net\/npm\/(leaflet|sortablejs|pretendard)|fonts\.googleapis\.com|fonts\.gstatic\.com|www\.gstatic\.com\/firebasejs\/)/;
@@ -48,6 +48,6 @@ let trimming = false;
 async function trim(c, max) { if (trimming) return; trimming = true; try { const ks = await c.keys(); if (ks.length > max) await Promise.all(ks.slice(0, ks.length - max).map(k => c.delete(k))); } finally { trimming = false; } }
 async function swr(r, name) {
   const c = await caches.open(name), hit = await c.match(r);
-  const net = (nav ? fetch(r.url, { cache: 'no-cache' }) : fetch(r)).then(res => { if (okRes(res)) c.put(r, res.clone()).catch(() => { }); return res; }).catch(() => hit);
+  const net = fetch(r).then(res => { if (okRes(res)) c.put(r, res.clone()).catch(() => { }); return res; }).catch(() => hit);
   return hit || net;
 }
