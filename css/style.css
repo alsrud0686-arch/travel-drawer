@@ -1010,8 +1010,4 @@ body.plmove .dcol:has(.ghost-card) .dadd{visibility:hidden}
 .pin{transition:scale .18s var(--spring),filter .18s;transform-origin:50% 50%}.pin.hov{scale:1.28;filter:none;background:var(--acc)}.pin.on.hov{scale:1.08}
 .it.hov,.legs li.hov{background:color-mix(in srgb,var(--lav) 55%,transparent)}
 
-/* 라쿠텐 상품 사진 */
-.shpic .rkp{display:block;width:100%;height:100%}.shpic .rkp img{width:100%;height:100%;object-fit:contain;background:#fff}
-.shrk{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:14px}.shrk[hidden]{display:none}.shrk>div{flex:1 1 180px}.shrk small[lang]{display:block;font-size:12px;line-height:1.4;color:var(--mute);overflow-wrap:anywhere}
-.rkn{margin:0;font-size:13px;color:var(--mute);line-height:1.6}.rkn a{color:inherit}.rkn .tx{border:0;background:none;padding:4px 2px;font:inherit;font-weight:600;color:var(--acc);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .shx [hidden]{display:none!important}
