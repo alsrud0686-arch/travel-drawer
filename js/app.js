@@ -571,7 +571,7 @@ async function exportAll() {
   const go2 = async withPhotos => {
     const photos = {};
     if (withPhotos) for (const t of ts) for (const id of t.photos) { const b = await idb.get(id).catch(() => null); if (b) photos[id] = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); }
-    const blob = new Blob([JSON.stringify({ app: 'travel-drawer', version: 2, exported: new Date().toISOString(), trips: ts.map(strip), photos }, null, 1)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ app: 'travel-drawer', version: 2, exported: new Date().toISOString(), trips: ts.map(x => { const o = strip(x); delete o.rk; return o; }), photos }, null, 1)], { type: 'application/json' });
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `여행서랍-백업-${iso(today())}.json` }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     localStorage.setItem('td.backup', Date.now()); setSave(true); toast('백업 파일을 받았어요');
   };
@@ -1570,7 +1570,7 @@ async function pasteLink() {
 
 /* ── 공개 보기: 누구나 보고, 고치기는 초대받은 사람만 ── */
 const RO_OK = new Set(['reload', 'detMore', 'detGo', 'near', 'nearRe', 'nearCat', 'nearClosed', 'nearSee', 'fitDay', 'fitWho', 'nextPhoto', 'bkType', 'go', 'newTrip', 'open', 'tab', 'ast', 'ay', 'day', 'cat', 'sel', 'desel', 'toggleRoute', 'rday', 'mode', 'roadCalc', 'tday', 'locate', 'copy', 'copyRules', 'account', 'setup', 'signin', 'signout', 'upAll', 'install', 'export', 'import', 'mapSettings', 'openToday', 'share', 'copyPub', 'pubAll']);
-const pubCopy = t => { const o = strip(t); delete o.booking; delete o.budget; delete o.shop; delete o.shopTx; o.link = ''; (o.places || []).forEach(p => { delete p.link; }); o.bookings = (o.bookings || []).map(b => ({ id: b.id, type: b.type, title: b.title, date: b.date || '', time: b.time || '', end: b.end || '', endTime: b.endTime || '', where: b.where || '', f: Object.fromEntries(Object.entries(b.f || {}).filter(([k]) => ['airline', 'flight', 'number', 'mode', 'from', 'to', 'company', 'car', 'room'].includes(k))) })); o.photos = []; o.cover = '';
+const pubCopy = t => { const o = strip(t); delete o.booking; delete o.budget; delete o.shop; delete o.shopTx; delete o.rk; o.link = ''; (o.places || []).forEach(p => { delete p.link; }); o.bookings = (o.bookings || []).map(b => ({ id: b.id, type: b.type, title: b.title, date: b.date || '', time: b.time || '', end: b.end || '', endTime: b.endTime || '', where: b.where || '', f: Object.fromEntries(Object.entries(b.f || {}).filter(([k]) => ['airline', 'flight', 'number', 'mode', 'from', 'to', 'company', 'car', 'room'].includes(k))) })); o.photos = []; o.cover = '';
   // 예약에서 온 일정 메모(예약번호·좌석)는 빼고, 직접 적은 글에 예약번호가 있어도 가려요
   const codes = (t.bookings || []).map(b => String(b.code || '').trim()).filter(c => c.length >= 4), hide = v => typeof v === 'string' ? codes.reduce((x, c) => x.split(c).join('(비공개)'), v) : v;
   (o.plan || []).forEach(x => { if (x.bk) x.memo = ''; x.memo = hide(x.memo); x.title = hide(x.title); }); (o.places || []).forEach(p => { p.memo = hide(p.memo); }); o.pack = (o.pack || []).filter(p => !pkWho(t, p)); o.pack.forEach(p => { p.text = hide(p.text); }); o.note = hide(o.note); for (const d in o.diary || {}) o.diary[d] = hide(o.diary[d]);
@@ -1989,8 +1989,8 @@ function fitPhotoForm(t) {
 // 여행마다 trips/{id}/chat, trips/{id}/log 에 쌓여요. 함께하는 사람만 읽을 수 있고 공개 보기에는 나가지 않아요.
 const TK = { id: null, tab: 'chat', open: false, chat: [], log: [], nc: 100, nl: 150, moreC: false, moreL: false, who: 'all', exp: null, ref: null, pick: false, drafts: {}, subs: [], old: false, ready: false, last: {}, rv: {} };
 const LG_LIST = { places: '장소', plan: '일정', bookings: '예약', pack: '준비물', items: '지출', closet: '옷장', shop: '살 것' };
-const LG_SKIP = { shop: ['at', 'cid', 'jp', 'img'], places: ['gid', 'rating', 'nrat', 'hrsNone', 'closed', 'approx', 'web'], bookings: ['exp', 'noPlan'], plan: ['bk'] };
-const LG_INFO = ['id', 'updated', 'created', 'cover', 'photos', 'center', 'notion', 'places', 'plan', 'bookings', 'pack', 'closet', 'budget', 'diary', 'fits', 'looks', 'shop', 'shopTx'];
+const LG_SKIP = { shop: ['at', 'cid', 'jp', 'img', 'rc'], places: ['gid', 'rating', 'nrat', 'hrsNone', 'closed', 'approx', 'web'], bookings: ['exp', 'noPlan'], plan: ['bk'] };
+const LG_INFO = ['id', 'updated', 'created', 'cover', 'photos', 'center', 'notion', 'places', 'plan', 'bookings', 'pack', 'closet', 'budget', 'diary', 'fits', 'looks', 'shop', 'shopTx', 'rk'];
 const LG_F = { cnt: '개수', store: '가게', who: '누구 것', ask: '부탁', day: '날짜', time: '시간', title: '제목', memo: '메모', place: '장소', name: '이름', cat: '분류', addr: '주소', lat: '지도 위치', lng: '지도 위치', link: '링크', hours: '영업시간', phone: '전화번호', fav: '기대되는 곳', visited: '방문 체크', done: '챙김 체크', text: '내용', group: '묶음', label: '항목', amount: '금액', payer: '낸 사람', split: '나눈 사람', cur: '통화', orig: '현지 금액', date: '날짜', code: '예약번호', end: '끝나는 날', endTime: '끝나는 시간', where: '주소', price: '금액', type: '종류', start: '시작일', emoji: '아이콘', people: '함께하는 사람', color: '색', wish: '가고 싶은 곳', pub: '공개 보기', note: '메모', booking: '예약 메모', en: '영어 이름', total: '총예산', f: '예약 내용', slot: '옷 종류', c: '색', s: '모양' };
 const NUM_B = [1, 1, 0, 1, 0, 0, 1, 1, 1, 0], NUM_L = [0, 1, 0, 0, 0, 0, 0, 1, 1, 0];
 function batchim(s) { const m = String(s || '').replace(/[^가-힣a-zA-Z0-9]+$/, ''), c = m.charCodeAt(m.length - 1); if (c >= 0xac00 && c <= 0xd7a3) { const k = (c - 0xac00) % 28; return [k > 0, k === 8]; } if (/\d$/.test(m)) { const n = +m.slice(-1); return [!!NUM_B[n], !!NUM_L[n]]; } return null; }
@@ -2396,9 +2396,9 @@ function tShop(t) {
   const row = x => `<div class="shr${x.done ? ' done' : ''}"><button class="shk" data-a="shTap" data-id="${h(x.id)}" aria-pressed="${!!x.done}" aria-label="${h(x.name)} ${x.done ? '안 산 걸로 바꾸기' : '샀어요'}">${x.done ? ic('ok') : ''}</button>${shPic(x)}<button class="shn" data-a="shEdit" data-id="${h(x.id)}"><span><b>${h(x.name)}${x.cnt > 1 ? ` ${x.cnt}개` : ''}</b><small>${h((byS ? x.who : x.store) + (x.ask ? (byS ? ' 부탁' : ' · 부탁') : ''))}${shTag(x)}</small></span><span class="shp">${+x.price ? `<b>${shY(t, x.price)}</b><small>${shWon(t, x.price)}</small>` : '<small>가격 미정</small>'}</span></button></div>`;
   const rest = shSum(all), cur = shCur(t);
   $('#tbody').innerHTML = shopSeg(t) + `<div class="shw"><div class="shm"><form id="shopForm"><input id="shQ" value="${h(S.shopq || '')}" maxlength="120" autocomplete="off" placeholder="예: 휴족시간 2개 엄마" aria-label="살 것 검색하거나 적기" role="combobox" aria-expanded="false" aria-controls="shR"><button class="btn pri" type="submit">담기</button></form><div id="shC" class="shc" aria-live="polite"></div><div id="shR"></div>${shBrowse(t)}
-  ${all.length ? `<div class="shv"><div>${[['store', '가게별'], ['who', '누구 것별']].map(([k, l]) => `<button class="chip" data-a="shView" data-k="${k}" aria-pressed="${byS === (k === 'store')}">${l}</button>`).join('')}</div><span class="muted">산 것 ${shY(t, shSum(on))}</span></div><div class="shg">${keys.map(k => { const l = all.filter(x => (byS ? x.store || SH_ANY : x.who || '') === k).sort((a, b) => !!a.done - !!b.done), n = l.filter(x => !x.done).length; return `<section class="shs"><header><span class="shi${byS ? '' : ' p'}">${h(k === SH_ANY ? '기타' : k.replace(/\s/g, '').slice(0, 2))}</span><div><h3>${h(k)}</h3><small class="muted">${n ? `남은 것 ${n}개` : '다 샀어요'}</small></div></header>${byS ? shTaxHTML(t, k, l) : ''}${l.map(row).join('')}</section>`; }).join('')}</div>` : `<div class="empty">아직 살 것이 없어요.<p class="muted" style="margin:0">위에 이름을 쓰면 비슷한 물건과 가격이 떠요. 개수와 누구 것인지도 같이 쓰면 알아서 나눠 담아요.</p></div>`}</div>
+  ${rkNote(t)}${all.length ? `<div class="shv"><div>${[['store', '가게별'], ['who', '누구 것별']].map(([k, l]) => `<button class="chip" data-a="shView" data-k="${k}" aria-pressed="${byS === (k === 'store')}">${l}</button>`).join('')}</div><span class="muted">산 것 ${shY(t, shSum(on))}</span></div><div class="shg">${keys.map(k => { const l = all.filter(x => (byS ? x.store || SH_ANY : x.who || '') === k).sort((a, b) => !!a.done - !!b.done), n = l.filter(x => !x.done).length; return `<section class="shs"><header><span class="shi${byS ? '' : ' p'}">${h(k === SH_ANY ? '기타' : k.replace(/\s/g, '').slice(0, 2))}</span><div><h3>${h(k)}</h3><small class="muted">${n ? `남은 것 ${n}개` : '다 샀어요'}</small></div></header>${byS ? shTaxHTML(t, k, l) : ''}${l.map(row).join('')}</section>`; }).join('')}</div>` : `<div class="empty">아직 살 것이 없어요.<p class="muted" style="margin:0">위에 이름을 쓰면 비슷한 물건과 가격이 떠요. 개수와 누구 것인지도 같이 쓰면 알아서 나눠 담아요.</p></div>`}</div>
   ${all.length ? `<aside class="sha"><div><small>지금까지 산 금액</small><strong>${shY(t, shSum(on))}</strong><span class="muted">${shWon(t, shSum(on))}</span></div><div><small>남은 것까지 다 사면</small><b>${shY(t, rest)}</b><span class="muted">${shWon(t, rest)}</span></div>${cur === 'JPY' ? '<p class="hint">면세는 면세점으로 등록된 매장에서, 하루에 세금 빼고 5,000엔을 넘겨야 해요. 세금 10%로 어림한 값이라 식품은 조금 달라요.</p>' : ''}</aside>` : ''}</div>`;
-  shChips(t);
+  shChips(t); rkFill($('#tbody'));
 }
 function shopAdd(t) {
   const o = shParse(t, S.shopq || $('#shQ').value); if (!o.name) { toast('살 물건 이름을 적어주세요'); $('#shQ').focus(); return; }
@@ -2413,7 +2413,7 @@ function shPrice(t, x) {
 function shForm(t, x) {
   const dl = (id, l) => `<datalist id="${id}">${l.map(y => `<option value="${h(y)}">`).join('')}</datalist>`;
   modal(`<h2>살 것 고치기<button type="button" class="ib" data-a="mclose" aria-label="닫기">${ic('x')}</button></h2><form id="shF"><label>이름<input id="shN" value="${h(x.name)}" required maxlength="60"></label><div class="g2"><label>개수<input id="shCn" type="number" min="1" max="999" value="${x.cnt || 1}"></label><label>모두 합친 가격 (세금 포함)<span class="shin"><input id="shPv" inputmode="decimal" autocomplete="off" value="${+x.price || ''}"><span>${h(UNIT[shCur(t)] || shCur(t))}</span></span></label><label>가게<input id="shS" list="shSl" value="${h(x.store === SH_ANY ? '' : x.store)}" placeholder="${SH_ANY}" maxlength="30">${dl('shSl', shStores(t))}</label><label>누구 것<input id="shW" list="shWl" value="${h(x.who)}" maxlength="20">${dl('shWl', shPeople(t))}</label></div><label class="chk"><input type="checkbox" id="shA" ${x.ask ? 'checked' : ''}>부탁받은 거예요</label>${shExtra(t, x)}<div class="foot2"><button type="button" class="btn ghost del" data-a="shDel" data-id="${h(x.id)}">지우기</button><button type="button" class="btn ghost" data-a="mclose">취소</button><button class="btn pri" type="submit">저장</button></div></form>`);
-  const id = x.id; shExtraOn(t, x); $('#shF').onsubmit = e => { e.preventDefault(); const q = T(), y = q.shop.find(z => z.id === id); if (!y) { close(); return; } const nm0 = y.name; y.name = $('#shN').value.trim() || y.name; y.cnt = Math.max(1, Math.round(+$('#shCn').value) || 1); const p = shNum($('#shPv').value); if (p) y.price = p; else delete y.price; y.store = $('#shS').value.trim() || SH_ANY; y.who = $('#shW').value.trim() || shMe(q); if ($('#shA').checked) y.ask = true; else delete y.ask; const jv = $('#shJ').value.trim(); if (jv) y.jp = jv; else delete y.jp; if (S.shimg !== undefined) { if (S.shimg) y.img = S.shimg; else delete y.img; } if (nm0 !== y.name && y.cid) { const g2 = GD && GD.guess(y.name); if (!g2 || g2.id !== y.cid) delete y.cid; } save(q); close(); tShop(q); };
+  const id = x.id; shExtraOn(t, x); $('#shF').onsubmit = e => { e.preventDefault(); const q = T(), y = q.shop.find(z => z.id === id); if (!y) { close(); return; } const nm0 = y.name; y.name = $('#shN').value.trim() || y.name; y.cnt = Math.max(1, Math.round(+$('#shCn').value) || 1); const p = shNum($('#shPv').value); if (p) y.price = p; else delete y.price; y.store = $('#shS').value.trim() || SH_ANY; y.who = $('#shW').value.trim() || shMe(q); if ($('#shA').checked) y.ask = true; else delete y.ask; const jv = $('#shJ').value.trim(); if (jv) y.jp = jv; else delete y.jp; if (S.shimg !== undefined) { if (S.shimg) y.img = S.shimg; else delete y.img; } if (S.shrc) y.rc = S.shrc; if (nm0 !== y.name && y.cid) { const g2 = GD && GD.guess(y.name); if (!g2 || g2.id !== y.cid) delete y.cid; } save(q); close(); tShop(q); };
 }
 /* ── 물건 찾기: 미리 넣어둔 목록 + 전에 샀던 것 ── */
 const GD = window.TDGoods;
@@ -2422,7 +2422,7 @@ const shHok = t => { const c = center(t); return !c || (c[0] > 41.3 && c[1] > 13
 const shRange = (t, g) => !g.lo ? '가격은 확인 못 했어요' : g.lo === g.hi ? `${g.lo.toLocaleString('ko-KR')}엔쯤` : `${g.lo.toLocaleString('ko-KR')}~${g.hi.toLocaleString('ko-KR')}엔쯤`;
 const shMid = g => g.lo ? Math.round((g.lo + g.hi) / 2 / 10) * 10 || g.lo : 0;
 const shGood = x => GD && (x.cid && GD.byId.get(x.cid)) || null;
-function shPic(x) { const g = shGood(x); return `<span class="shpic">${x.img && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x.img) ? `<img src="${x.img}" alt="">` : GD ? GD.icon(g ? g.ic : 'bag', g ? g.c : 'cream') : ''}</span>`; }
+function shPic(x) { const g = shGood(x), q = x.img || (!g && GD && GD.banOf(x.name)) ? '' : x.jp || g && g.jp || ''; return `<span class="shpic"${q ? ` data-rk="${h(q)}" data-rc="${h(x.rc || '')}"` : ''}>${x.img && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x.img) ? `<img src="${x.img}" alt="">` : GD ? GD.icon(g ? g.ic : 'bag', g ? g.c : 'cream') : ''}</span>`; }
 function shTag(x) { if (!GD) return ''; const g = shGood(x), ban = !g && GD.banOf(x.name); return ban ? ' <em class="ban">한국 반입 금지</em>' : g ? g.fl.map(f => ` <em class="${['med', 'cup', 'meat', 'dairy'].includes(f) ? 'warn' : ''}">${h(GD.FLAG[f][0])}</em>`).join('') : ''; }
 const shFlags = g => g.fl.map(f => `<em class="${['med', 'cup', 'meat', 'dairy'].includes(f) ? 'warn' : ''}" title="${h(GD.FLAG[f][1])}">${h(GD.FLAG[f][0])}</em>`).join('');
 function shBanWarn(t, name) { const g = shJP(t) && GD && GD.banOf(name); if (g) setTimeout(() => modal(`<h2>${h(g.ko)}, 한국에 못 가져올 수 있어요<button type="button" class="ib" data-a="mclose" aria-label="닫기">${ic('x')}</button></h2><p style="margin:0">${h(g.why)}</p><p class="hint">목록에는 담아뒀어요. 일본에서만 쓸 거라면 그대로 두셔도 돼요.</p><div class="foot2"><button class="btn pri" data-a="mclose">알겠어요</button></div>`), 80); }
@@ -2435,7 +2435,7 @@ function shPast(t, q) {
 function shCard(t, g, o) {
   if (g.ban) return `<li class="shc1 bn">${GD.icon(g.ic, g.c)}<div><b>${h(g.ko)}</b><small lang="ja">${h(g.jp)}</small><p><em class="ban">한국 반입 금지</em> ${h(g.why)}</p></div></li>`;
   const has1 = t.shop.some(x => x.cid === g.id);
-  return `<li class="shc1">${GD.icon(g.ic, g.c)}<div><b>${h(g.ko)}</b><small lang="ja">${h(g.jp)}</small><small>${h(g.st.join(', '))}</small><small><b class="pr">${shRange(t, g)}</b> · ${h(g.size)}${g.src === 'o' ? ' · 오래된 가격' : ''}</small>${g.fl.length ? `<p>${shFlags(g)}</p>` : ''}</div><button type="button" class="btn sm${has1 ? ' ghost' : ''}" data-a="shPut" data-id="${h(g.id)}" aria-label="${h(g.ko)} 담기">${has1 ? '하나 더' : ic('plus') + '담기'}</button></li>`;
+  return `<li class="shc1">${shPic({ cid: g.id, name: g.ko })}<div><b>${h(g.ko)}</b><small lang="ja">${h(g.jp)}</small><small>${h(g.st.join(', '))}</small><small><b class="pr">${shRange(t, g)}</b> · ${h(g.size)}${g.src === 'o' ? ' · 오래된 가격' : ''}</small>${g.fl.length ? `<p>${shFlags(g)}</p>` : ''}</div><button type="button" class="btn sm${has1 ? ' ghost' : ''}" data-a="shPut" data-id="${h(g.id)}" aria-label="${h(g.ko)} 담기">${has1 ? '하나 더' : ic('plus') + '담기'}</button></li>`;
 }
 function shFound(t) {
   const el = $('#shR'), inp = $('#shQ'); if (!el) return; const q = (S.shopq || '').trim(); if (!q) { el.innerHTML = ''; inp && inp.setAttribute('aria-expanded', 'false'); return; }
@@ -2443,11 +2443,12 @@ function shFound(t) {
   const past = shPast(t, nm), gs = GD && shJP(t) ? GD.find(nm, 8).filter(g => g.cat !== 'hok' || shHok(t)).slice(0, 6) : [], jp = gs[0] && !gs[0].ban ? gs[0].jp : nm;
   inp && inp.setAttribute('aria-expanded', String(!!(past.length || gs.length)));
   el.innerHTML = `<div class="shf">${past.length ? `<h4>전에 적은 물건</h4><ul>${past.map(({ y, t: x }) => `<li class="shc1">${shPic(y)}<div><b>${h(y.name)}</b><small>${h(x.name)} · ${h(y.store)}</small><small><b class="pr">${shY(x, y.price)}</b>${y.cnt > 1 ? ` (${y.cnt}개)` : ''}${y.done ? '에 샀어요' : '로 적어뒀어요'}</small></div><button type="button" class="btn sm" data-a="shAgain" data-id="${h(y.id)}" data-t="${h(x.id)}">${ic('plus')}담기</button></li>`).join('')}</ul>` : ''}${gs.length ? `<h4>이런 물건이 있어요</h4><ul>${gs.map(g => shCard(t, g, o)).join('')}</ul>` : ''}<div class="shl">${gs.length || past.length ? '' : '<span>목록에 없는 물건이에요. ‘담기’를 누르면 적은 그대로 담겨요.</span>'}${shLinks(t, jp)}</div></div>`;
+  rkFill(el);
 }
 const shLinks = (t, q) => `<a class="btn sm ghost" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}" target="_blank" rel="noopener">${ic('photo')}구글 이미지</a>${shJP(t) ? `<a class="btn sm ghost" href="https://search.rakuten.co.jp/search/mall/${encodeURIComponent(q)}/" target="_blank" rel="noopener">${ic('bag')}라쿠텐 가격</a>` : ''}`;
 function shBrowse(t) {
   if (!GD || !shJP(t)) return ''; const cs = GD.CAT.filter(c => c[0] !== 'hok' || shHok(t)), cur = cs.some(c => c[0] === S.shcat) ? S.shcat : '';
-  return `<div class="shb"><div class="shbh"><b>둘러보고 담기</b>${cs.map(([k, l]) => `<button type="button" class="chip${k === 'ban' ? ' bnc' : ''}" data-a="shCat" data-k="${k}" aria-pressed="${cur === k}">${l}</button>`).join('')}</div>${cur ? `<ul class="shbl">${GD.L.filter(g => g.cat === cur).map(g => shCard(t, g)).join('')}</ul><p class="hint">${cur === 'ban' ? '2026년 12월 29일에 조사한 내용이에요. 규정은 바뀔 수 있으니 사기 전에 관세청과 농림축산검역본부 안내를 한 번 더 확인하세요.' : '가격은 2026년 12월 29일에 공항 안내와 여행 글에서 찾은 어림값이에요. 매장마다 달라요. 그림은 종류를 나타내는 그림이라 실제 포장과 달라요.'}</p><button type="button" class="btn sm ghost" data-a="shCat" data-k="${cur}">목록 접기</button>` : ''}</div>`;
+  return `<div class="shb"><div class="shbh"><b>둘러보고 담기</b>${cs.map(([k, l]) => `<button type="button" class="chip${k === 'ban' ? ' bnc' : ''}" data-a="shCat" data-k="${k}" aria-pressed="${cur === k}">${l}</button>`).join('')}</div>${cur ? `<ul class="shbl">${GD.L.filter(g => g.cat === cur).map(g => shCard(t, g)).join('')}</ul><p class="hint">${cur === 'ban' ? '2026년 12월 29일에 조사한 내용이에요. 규정은 바뀔 수 있으니 사기 전에 관세청과 농림축산검역본부 안내를 한 번 더 확인하세요.' : '가격은 2026년 12월 29일에 공항 안내와 여행 글에서 찾은 어림값이에요. 매장마다 달라요. 그림은 종류를 나타내는 그림이라 실제 포장과 달라요.'}${rkKey() ? ' 사진은 라쿠텐 판매자가 올린 거라 개수나 맛이 다를 수 있어요.' : ''}</p><button type="button" class="btn sm ghost" data-a="shCat" data-k="${cur}">목록 접기</button>` : ''}</div>`;
 }
 function shPut(t, g) {
   const o = S.shopq ? shParse(t, S.shopq) : { cnt: 1, who: shMe(t), store: SH_ANY, price: 0 }, x = { id: uid(), name: g.ko, cnt: o.cnt, who: o.who, store: o.store !== SH_ANY ? o.store : g.st[0] || SH_ANY, cid: g.id, jp: g.jp }, p = o.price || shMid(g) * o.cnt;
@@ -2455,24 +2456,114 @@ function shPut(t, g) {
 }
 function shThumb(file) { return createImageBitmap(file).then(bm => { const n = 160, k = Math.min(bm.width, bm.height), c = Object.assign(document.createElement('canvas'), { width: n, height: n }); c.getContext('2d').drawImage(bm, (bm.width - k) / 2, (bm.height - k) / 2, k, k, 0, 0, n, n); let q = .72, u = c.toDataURL('image/jpeg', q); while (u.length > 12000 && q > .3) { q -= .12; u = c.toDataURL('image/jpeg', q); } return u; }); }
 function shExtra(t, x) {
-  const g = shGood(x), ban = !g && shJP(t) && GD && GD.banOf(x.name), q = x.jp || x.name; S.shimg = undefined;
-  return `<div class="shx"><div class="shxp"><span id="shIp">${shPic(x)}</span><div><b>사진</b><span class="hint">상품 화면을 캡처하거나 찍은 사진을 붙여두면 매장에서 찾기 쉬워요.</span><span class="acts"><button type="button" class="btn sm" id="shIb">${ic('photo')}사진 넣기</button><button type="button" class="btn sm ghost" id="shId" ${x.img ? '' : 'hidden'}>빼기</button></span><input type="file" id="shIf" accept="image/*" hidden></div></div>
+  const g = shGood(x), ban = !g && shJP(t) && GD && GD.banOf(x.name), q = x.jp || x.name; S.shimg = undefined; S.shrc = '';
+  return `<div class="shx"><div class="shxp"><span id="shIp">${shPic(x)}</span><div><b>사진</b><span class="hint">${coarse ? '구글 이미지에서 사진을 복사한 다음 ‘붙여넣기’를 눌러보세요.' : '구글 이미지에서 사진을 복사한 다음 여기서 Ctrl+V를 누르세요.'}</span><span class="acts"><button type="button" class="btn sm" id="shIv">${ic('copy')}붙여넣기</button><button type="button" class="btn sm" id="shIb">${ic('photo')}파일 고르기</button><button type="button" class="btn sm ghost" id="shId" ${x.img ? '' : 'hidden'}>빼기</button></span><input type="file" id="shIf" accept="image/*" hidden></div></div><div id="shRk" class="shrk" hidden></div>
   <label>일본어 이름<input id="shJ" value="${h(x.jp || '')}" lang="ja" maxlength="80" placeholder="休足時間"></label><div class="acts">${x.jp || x.img ? `<button type="button" class="btn sm" data-a="shShow" data-id="${h(x.id)}">${ic('eye')}직원에게 보여주기</button>` : ''}${shLinks(t, q)}</div>${ban ? `<p class="shw1"><b>한국 반입 금지</b> ${h(ban.why)}</p>` : g ? g.fl.map(f => `<p class="shw1${['med', 'cup', 'meat', 'dairy'].includes(f) ? '' : ' ok'}"><b>${h(GD.FLAG[f][0])}</b> ${h(GD.FLAG[f][1])}</p>`).join('') : ''}</div>`;
 }
 function shExtraOn(t, x) {
-  const f = $('#shIf'); $('#shIb').onclick = () => f.click();
-  f.onchange = async () => { const file = f.files[0]; f.value = ''; if (!file) return; const used = t.shop.reduce((a, y) => a + (y.id !== x.id && y.img ? y.img.length : 0), 0); if (used > 380000) { toast('이 여행에는 사진을 더 넣을 수 없어요 · 안 쓰는 사진을 빼주세요'); return; } try { S.shimg = await shThumb(file); $('#shIp').innerHTML = shPic({ img: S.shimg }); $('#shId').hidden = false; } catch (e) { toast('이 사진은 열 수 없어요 · 다른 사진으로 해주세요'); } };
-  $('#shId').onclick = () => { S.shimg = ''; $('#shIp').innerHTML = shPic({ cid: x.cid }); $('#shId').hidden = true; };
+  const f = $('#shIf'), pic = y => { $('#shIp').innerHTML = shPic({ ...x, img: '', rc: S.shrc || x.rc, jp: $('#shJ').value.trim(), ...y }); rkEdit(t, x); };
+  const use = async file => {
+    if (!file) return; const used = t.shop.reduce((a, y) => a + (y.id !== x.id && y.img ? y.img.length : 0), 0); if (used > 380000) { toast('이 여행에는 사진을 더 넣을 수 없어요 · 안 쓰는 사진을 빼주세요'); return; }
+    try { S.shimg = await shThumb(file); if (!$('#shIp')) return; pic({ img: S.shimg }); $('#shId').hidden = false; toast('사진을 넣었어요 · 저장을 누르면 반영돼요'); } catch (e) { toast('이 사진은 열 수 없어요 · 다른 사진으로 해주세요'); }
+  };
+  S.shuse = use; $('#shIb').onclick = () => f.click(); f.onchange = () => { const file = f.files[0]; f.value = ''; use(file); };
+  $('#shIv').onclick = async () => {
+    try { for (const it of await navigator.clipboard.read()) { const ty = it.types.find(y => /^image\//.test(y)); if (ty) { use(await it.getType(ty)); return; } } toast(SH_NOIMG); }
+    catch (e) { toast(coarse ? '복사한 사진을 읽지 못했어요 · 사진을 저장한 다음 ‘파일 고르기’로 넣어주세요' : '브라우저가 막았어요 · Ctrl+V로 붙여넣어 주세요'); }
+  };
+  $('#shId').onclick = () => { S.shimg = ''; pic(); $('#shId').hidden = true; }; $('#shJ').onchange = () => { if (!(S.shimg === undefined ? x.img : S.shimg)) { S.shrc = ''; pic({ rc: '' }); } }; rkEdit(t, x);
 }
-function shShow(x) { modal(`<div class="shbig"><button type="button" class="ib" data-a="mclose" aria-label="닫기">${ic('x')}</button><p lang="ja">これを探しています。ありますか？</p>${shPic(x)}<strong lang="ja">${h(x.jp || x.name)}</strong><span class="muted">${h(x.name)}${x.cnt > 1 ? ` · ${x.cnt}개` : ''}</span><span class="hint">‘이걸 찾고 있어요. 있나요?’라는 뜻이에요.</span></div>`); }
+const SH_NOIMG = '복사한 사진이 없어요 · 사진에서 ‘이미지 복사’를 골라주세요';
+document.addEventListener('paste', e => {
+  if (!$('#shIf') || !S.shuse) return; const d = e.clipboardData, f = d && [...d.files].find(y => /^image\//.test(y.type)); if (f) { e.preventDefault(); S.shuse(f); return; }
+  if (d && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName || '')) toast(SH_NOIMG);
+});
+
+/* ── 상품 사진: 라쿠텐 공식 상품 검색. 사진은 저장하지 않고 볼 때마다 라쿠텐에서 불러와요 ── */
+const RK = { m: new Map(), q: [], busy: false, bad: '', jsonp: false, io: null };
+const RK_IMG = /^https:\/\/([\w@-]+\.)*(rakuten\.co\.jp|r10s\.jp)\//, RK_URL = 'https://openapi.rakuten.co.jp/ichibams/api/IchibaItem/Search/20260701';
+function rkKey() { let k = null; try { k = JSON.parse(localStorage.getItem('td.rk') || 'null'); } catch (e) { } if (k && k.a && k.k) return k; const t = list().find(x => !x._ro && x.rk && x.rk.a && x.rk.k); return t ? t.rk : null; }
+/* 한 글자짜리 낱말은 라쿠텐 검색이 안 받을 수 있어서 빼요 */
+const rkWord = q => String(q || '').replace(/[（(].*?[）)]/g, ' ').replace(/[・／/,.:："'“”]/g, ' ').split(/\s+/).filter(x => x && [...x].length > 1).join(' ').slice(0, 100);
+const rkJsonp = u => new Promise((ok, no) => { const n = '__rk' + uid(), sc = document.createElement('script'), end = f => { clearTimeout(tm); delete window[n]; sc.remove(); f(); }, tm = setTimeout(() => end(() => no({ code: 0 })), 9000); window[n] = d => end(() => ok(d)); sc.onerror = () => end(() => no({ code: 0 })); sc.src = u + '&callback=' + n; document.head.append(sc); });
+async function rkCall(q, key) {
+  const u = `${RK_URL}?format=json&formatVersion=2&hits=10&imageFlag=1&applicationId=${encodeURIComponent(key.a)}&accessKey=${encodeURIComponent(key.k)}&keyword=${encodeURIComponent(q)}`; let d;
+  if (!RK.jsonp) {
+    let res; try { res = await fetch(u, { credentials: 'omit' }); } catch (e) { RK.jsonp = true; }
+    if (res) { if (res.status === 404) return []; if (!res.ok) { let m = ''; try { m = JSON.stringify(await res.json()); } catch (e) { } throw { code: res.status, m }; } d = await res.json(); }
+  }
+  if (!d) d = await rkJsonp(u);
+  const l = d && (d.Items || d.items); if (!Array.isArray(l)) { if (d && (d.error || d.errors)) throw { code: d.error === 'not_found' ? 404 : 400, m: JSON.stringify(d).slice(0, 200) }; return []; }
+  return l.map(x => { const y = x.Item || x, im = (y.mediumImageUrls || [])[0], i = im && (im.imageUrl || im); return { c: String(y.itemCode || ''), n: String(y.itemName || ''), p: +y.itemPrice || 0, u: String(y.itemUrl || ''), i: String(i || '').replace(/^http:/, 'https:') }; }).filter(y => RK_IMG.test(y.i) && RK_IMG.test(y.u));
+}
+/* 1초에 한 번씩만 물어봐요 */
+function rkFind(q) {
+  const w = rkWord(q); if (!w || !rkKey()) return Promise.resolve([]); if (RK.m.has(w)) return Promise.resolve(RK.m.get(w));
+  try { const c = JSON.parse(sessionStorage.getItem('td.rk.' + w) || 'null'); if (c) { RK.m.set(w, c); return Promise.resolve(c); } } catch (e) { }
+  const pr = new Promise(ok => { RK.q.push({ w, ok, n: 0 }); rkPump(); }); RK.m.set(w, pr); return pr;
+}
+async function rkPump() {
+  if (RK.busy) return; RK.busy = true;
+  while (RK.q.length) {
+    const j = RK.q.shift(), key = rkKey(); if (!key || RK.bad) { RK.m.delete(j.w); j.ok([]); continue; }
+    try {
+      let l = await rkCall(j.w, key); const a = j.w.split(' '); if (!l.length && a.length > 1) { await new Promise(z => setTimeout(z, 1100)); l = await rkCall(a.slice(0, a.length > 2 ? 2 : 1).join(' '), key); }
+      RK.m.set(j.w, l); try { sessionStorage.setItem('td.rk.' + j.w, JSON.stringify(l)); } catch (e) { } j.ok(l);
+    } catch (e) {
+      if (e && e.code === 429 && j.n++ < 2) { RK.q.unshift(j); await new Promise(z => setTimeout(z, 4000)); continue; }
+      RK.m.delete(j.w); j.ok([]); if (e && (e.code === 401 || e.code === 403)) { RK.bad = rkWhy(e); const n = $('#rkNote'); if (n) n.outerHTML = rkNote(T()); } console.warn('rakuten', e && e.code);
+    }
+    await new Promise(z => setTimeout(z, 1100));
+  }
+  RK.busy = false;
+}
+const rkWhy = e => !e || !e.code ? '라쿠텐에 연결하지 못했어요. 키를 만들 때 허용한 사이트 주소를 확인해 주세요.' : e.code === 403 ? '라쿠텐이 이 사이트를 막았어요. 허용한 사이트 주소와 액세스 키를 확인해 주세요.' : e.code === 429 ? '라쿠텐이 잠깐 쉬어가라고 해요. 1분 뒤에 다시 해주세요.' : e.code >= 500 ? '라쿠텐 쪽에 문제가 있어요. 조금 뒤에 다시 해주세요.' : '애플리케이션 ID나 액세스 키가 맞지 않아요. 복사 버튼으로 끝까지 복사했는지 확인해 주세요.';
+const rkPick = (l, c) => l.find(x => x.c === c) || l[0];
+function rkPut(el, l) {
+  const y = rkPick(l, el.dataset.rc); if (!y || !el.isConnected || el.querySelector('.rkp')) return;
+  const a = document.createElement('a'), im = new Image(); a.className = 'rkp'; a.href = y.u; a.target = '_blank'; a.rel = 'noopener'; a.title = '라쿠텐에서 보기 · ' + y.n; a.setAttribute('aria-label', '라쿠텐 상품 페이지'); im.alt = ''; im.onload = () => { if (el.isConnected && !el.querySelector('.rkp')) { el.replaceChildren(a); } }; a.append(im); im.src = y.i;
+}
+function rkFill(root) {
+  if (!root || !rkKey() || RK.bad) return; if (!RK.io) RK.io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; RK.io.unobserve(e.target); const el = e.target; setTimeout(() => { if (el.isConnected) rkFind(el.dataset.rk).then(l => rkPut(el, l)); }, 250); }), { rootMargin: '80px' });
+  $$('.shpic[data-rk]', root).forEach(el => { const c = RK.m.get(rkWord(el.dataset.rk)); Array.isArray(c) ? rkPut(el, c) : RK.io.observe(el); });
+}
+/* 고치기 창: 라쿠텐 가격과 다른 사진 */
+function rkEdit(t, x) {
+  const el = $('#shRk'); if (!el) return; const q = $('#shIp .shpic')?.dataset.rk; el.hidden = true; if (!shJP(t) || t._ro) return;
+  if (!rkKey()) { el.hidden = false; el.innerHTML = `<button type="button" class="btn sm ghost" data-a="rkSet">${ic('bag')}라쿠텐에서 상품 사진 자동으로 가져오기</button>`; return; }
+  if (!q) { if (!$('#shJ').value.trim()) { el.hidden = false; el.innerHTML = '<span class="hint">일본어 이름을 적으면 라쿠텐에서 사진을 찾아와요.</span>'; } return; }
+  rkFind(q).then(l => {
+    if (!el.isConnected || $('#shIp .shpic')?.dataset.rk !== q) return; el.hidden = false; const p = $('#shIp .shpic'), y = rkPick(l, p.dataset.rc);
+    if (!y) { el.innerHTML = `<span class="hint">${RK.bad ? h(RK.bad) : '라쿠텐에서 못 찾았어요. 일본어 이름을 짧게 바꾸거나 사진을 붙여넣어 보세요.'}</span>`; return; }
+    p.replaceChildren(); rkPut(p, [y]); const i = l.indexOf(y);
+    el.innerHTML = `<div><b>라쿠텐 ${y.p.toLocaleString('ko-KR')}엔</b><small lang="ja">${h(y.n.slice(0, 70))}</small></div>${l.length > 1 ? `<button type="button" class="btn sm" id="rkNx">${ic('swap')}다른 사진 <small>${i + 1}/${l.length}</small></button>` : ''}`;
+    const b = $('#rkNx'); if (b) b.onclick = () => { S.shrc = l[(i + 1) % l.length].c; $('#shIp').innerHTML = shPic({ ...x, img: '', jp: q, rc: S.shrc }); rkEdit(t, x); setTimeout(() => $('#rkNx')?.focus({ preventScroll: true }), 30); };
+  });
+}
+function rkNote(t) {
+  if (!shJP(t) || t._ro) return ''; const k = rkKey(), b = x => `<button type="button" class="tx" data-a="rkSet">${x}</button>`;
+  return `<p class="rkn" id="rkNote">${RK.bad ? `${h(RK.bad)} ${b('라쿠텐 설정')}` : k ? `상품 사진은 라쿠텐에서 불러와요. <a href="https://webservice.rakuten.co.jp/" target="_blank" rel="noopener">Supported by Rakuten Developers</a> ${b('설정')}` : `그림 대신 실제 상품 사진을 볼 수 있어요. ${b('라쿠텐 사진 켜기')}`}</p>`;
+}
+function rkSet(t) {
+  const k = rkKey() || { a: '', k: '' }, host = location.hostname;
+  modal(`<h2>라쿠텐 상품 사진<button type="button" class="ib" data-a="mclose" aria-label="닫기">${ic('x')}</button></h2><form id="rkF"><p style="margin:0">무료 키를 한 번 넣어두면 일본어 이름으로 상품 사진과 판매 가격을 찾아와요. 함께하는 사람은 따로 넣지 않아도 돼요.</p><div class="locbox" style="font-size:14px;gap:6px"><b>키 받는 법</b><span>1. <a href="https://webservice.rakuten.co.jp/" target="_blank" rel="noopener">라쿠텐 개발자 사이트</a>에 라쿠텐 계정으로 로그인해요. 없으면 무료로 가입해요.</span><span>2. 앱을 새로 등록해요. 종류는 <b>웹</b>(서버·백엔드 말고)으로 고르고, 앱 주소에는 <code>${h(location.origin + location.pathname)}</code>를 넣어요.</span><span>3. 허용할 웹사이트에는 <code>${h(host)}</code>를 넣어요. 빠지면 사진이 안 나와요.</span><span>4. 나온 두 값을 <b>복사 버튼</b>으로 끝까지 복사해서 아래에 붙여넣어요.</span></div><label>애플리케이션 ID (applicationId)<input id="rkA" value="${h(k.a)}" autocomplete="off" spellcheck="false" required></label><label>액세스 키 (accessKey)<input id="rkK" value="${h(k.k)}" autocomplete="off" spellcheck="false" required></label><p id="rkM" class="hint" style="margin:0" role="status">키는 이 여행을 함께하는 사람에게만 보이고, 공개 화면과 백업 파일에는 안 들어가요.</p><div class="foot2">${k.a ? '<button type="button" class="btn ghost del" id="rkD">끄기</button>' : ''}<button type="button" class="btn ghost" data-a="mclose">취소</button><button class="btn pri" type="submit">확인하고 켜기</button></div></form>`);
+  const done = m => { RK.bad = ''; RK.m.clear(); close(); if (S.view === 'trip' && S.tab === 'pack' && S.packm === 'shop') tShop(T()); toast(m); };
+  const d = $('#rkD'); if (d) d.onclick = () => { try { localStorage.removeItem('td.rk'); } catch (e) { } list().filter(x => !x._ro && x.rk).forEach(x => { delete x.rk; save(x); }); done('라쿠텐 사진을 껐어요'); };
+  $('#rkF').onsubmit = async e => {
+    e.preventDefault(); const v = { a: $('#rkA').value.trim(), k: $('#rkK').value.trim() }, m = $('#rkM'), b = $('#rkF [type=submit]'); b.disabled = true; m.style.color = ''; m.textContent = '라쿠텐에 물어보는 중…'; RK.jsonp = false;
+    try { const l = await rkCall('白い恋人', v); if (!m.isConnected) return; if (!l.length) throw { code: 500 }; try { localStorage.setItem('td.rk', JSON.stringify(v)); } catch (e2) { } const c = S.trips[t.id]; if (c) { c.rk = v; save(c); } done('상품 사진을 켰어요 · 하나씩 불러올게요'); }
+    catch (err) { if (!m.isConnected) return; b.disabled = false; m.style.color = 'var(--warn)'; m.textContent = rkWhy(err); }
+  };
+}
+function shShow(x) { modal(`<div class="shbig"><button type="button" class="ib" data-a="mclose" aria-label="닫기">${ic('x')}</button><p lang="ja">これを探しています。ありますか？</p>${shPic(x)}<strong lang="ja">${h(x.jp || x.name)}</strong><span class="muted">${h(x.name)}${x.cnt > 1 ? ` · ${x.cnt}개` : ''}</span><span class="hint">‘이걸 찾고 있어요. 있나요?’라는 뜻이에요.</span></div>`); rkFill($('#modal')); }
 function shopActs(t, b, id, k) {
   const x = () => t.shop.find(y => y.id === id);
   return {
-    packm: () => { S.packm = k; tPack(t); motion.after(); $(`.shseg [data-k=${k}]`)?.focus({ preventScroll: true }); }, shView: () => { S.shopv = k; tShop(t); },
+    rkSet: () => rkSet(t), packm: () => { S.packm = k; tPack(t); motion.after(); $(`.shseg [data-k=${k}]`)?.focus({ preventScroll: true }); }, shView: () => { S.shopv = k; tShop(t); },
     shTap: () => { const y = x(); if (!y) return; if (y.done) { delete y.done; delete y.at; save(t); tShop(t); } else if (!+y.price) shPrice(t, y); else shMark(t, id); },
     shEdit: () => { const y = x(); y && shForm(t, y); }, shDel: () => { t.shop = t.shop.filter(y => y.id !== id); save(t); close(); tShop(t); toast('살 것에서 지웠어요'); },
     shPut: () => { const g = GD.byId.get(id); g && !g.ban && shPut(t, g); if (!S.shcat) $('#shQ')?.focus({ preventScroll: true }); }, shCat: () => { S.shcat = S.shcat === k ? '' : k; tShop(t); $$('.shbh [data-k]').find(y => y.dataset.k === k)?.focus({ preventScroll: true }); }, shShow: () => { const y = x(); y && shShow(y); },
-    shAgain: () => { const y = S.trips[b.dataset.t]?.shop.find(z => z.id === id); if (!y) return; const o = shParse(t, S.shopq || y.name), n = { id: uid(), name: y.name, cnt: o.cnt, who: o.who, store: o.store !== SH_ANY ? o.store : y.store, price: o.price || Math.round(y.price / (y.cnt || 1) * o.cnt) }; ['cid', 'jp', 'img'].forEach(f => { if (y[f]) n[f] = y[f]; }); if (o.ask) n.ask = true; t.shop.push(n); S.shopq = ''; save(t); tShop(t); toast(`${eul(y.name)} 담았어요`); $('#shQ').focus(); },
+    shAgain: () => { const y = S.trips[b.dataset.t]?.shop.find(z => z.id === id); if (!y) return; const o = shParse(t, S.shopq || y.name), n = { id: uid(), name: y.name, cnt: o.cnt, who: o.who, store: o.store !== SH_ANY ? o.store : y.store, price: o.price || Math.round(y.price / (y.cnt || 1) * o.cnt) }; ['cid', 'jp', 'img', 'rc'].forEach(f => { if (y[f]) n[f] = y[f]; }); if (o.ask) n.ask = true; t.shop.push(n); S.shopq = ''; save(t); tShop(t); toast(`${eul(y.name)} 담았어요`); $('#shQ').focus(); },
     shTax: () => { t.shopTx[b.dataset.st] = k === '1'; save(t); tShop(t); }
   };
 }
